@@ -137,6 +137,16 @@ npm run migrate create migration-name
 Generates a timestamped file in `src/database/migrations`. The execution
 order is determined by that timestamp, not by the name.
 
+### Fill the local database with demo patients
+
+```bash
+npm run seed -- <owner email>
+```
+
+Inserts ten "Demo Patient N" rows owned by the user with that email. The user
+must already exist (register it first). Local development only: never run it
+against production.
+
 ### Connect to the database
 
 ```bash

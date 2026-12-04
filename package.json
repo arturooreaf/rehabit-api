@@ -17,7 +17,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.test.json",
     "migrate": "node-pg-migrate -j ts -m src/database/migrations",
     "build": "tsc",
-    "start": "node dist/server.js"
+    "start": "node dist/server.js",
+    "seed": "tsx src/database/seed.ts"
   },
   "keywords": [],
   "author": "",
