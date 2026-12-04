@@ -1,3 +1,4 @@
+import { fakerES as faker } from "@faker-js/faker";
 import { logger } from "../common/logger";
 import { pool } from "./pool";
 
@@ -16,14 +17,33 @@ async function seedPatients(): Promise<void> {
   }
   const ownerId: number = ownerResult.rows[0].id;
 
-  for (let i = 1; i <= 10; i++) {
+  const diagnoses = [
+    "Low back pain",
+    "Cervical pain",
+    "Rotator cuff tendinopathy",
+    "Ankle sprain",
+    "Patellar tendinitis",
+    "Knee osteoarthritis",
+    "Plantar fasciitis",
+    "ACL reconstruction rehab",
+    "Carpal tunnel syndrome",
+    "Lateral epicondylitis",
+  ];
+  const patientCount = 20;
+
+  for (let i = 1; i <= patientCount; i++) {
     await pool.query(
       "INSERT INTO patients (name, age, diagnosis, owner_id) VALUES ($1, $2, $3, $4)",
-      [`Demo Patient ${i}`, 30 + i, "Low back pain", ownerId],
+      [
+        `${faker.person.firstName()} ${faker.person.lastName()}`,
+        faker.number.int({ min: 18, max: 85 }),
+        faker.helpers.arrayElement(diagnoses),
+        ownerId,
+      ],
     );
   }
 
-  logger.info({ ownerId, count: 10 }, "Demo patients created");
+  logger.info({ ownerId, count: patientCount }, "Demo patients created");
 }
 
 seedPatients()
@@ -31,5 +51,4 @@ seedPatients()
     logger.error({ err }, "Seed failed");
     process.exitCode = 1;
   })
-  // Without closing the pool, Node keeps the connections open and the script never exits.
   .finally(() => pool.end());

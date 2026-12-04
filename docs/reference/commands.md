@@ -143,9 +143,9 @@ order is determined by that timestamp, not by the name.
 npm run seed -- <owner email>
 ```
 
-Inserts ten "Demo Patient N" rows owned by the user with that email. The user
-must already exist (register it first). Local development only: never run it
-against production.
+Inserts twenty patients with realistic fake data (Faker, Spanish names) owned
+by the user with that email. The user must already exist (register it first).
+Local development only: never run it against production.
 
 ### Connect to the database
 
