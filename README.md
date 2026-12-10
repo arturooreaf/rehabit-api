@@ -8,7 +8,9 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL_16-4169E1?style=flat-square&logo=postgresql&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white)
 
-REST API to manage **patients and appointments** for a clinic, with user authentication and per-user data ownership.
+REST API behind **Rehabit**, the online schedule for a physiotherapy clinic: patients, appointments, authentication with revocable sessions and per-user data ownership.
+
+The web client lives in [rehabit-app](https://github.com/arturooreaf/rehabit-app).
 
 Built with Node.js, TypeScript and Express on top of PostgreSQL, using plain SQL with parameterized queries, versioned migrations and integration tests against a real database.
 
@@ -16,7 +18,8 @@ Built with Node.js, TypeScript and Express on top of PostgreSQL, using plain SQL
 
 ## Features
 
-- **Authentication:** registration and login with **bcrypt**-hashed passwords and **JWT** access tokens.
+- **Authentication:** registration and login with **bcrypt**-hashed passwords.
+- **Revocable sessions:** a 15-minute **JWT** access token plus a refresh token in an `httpOnly` cookie, rotated on every use and stored server-side as a hash. Logging out revokes the session, and reusing an old refresh token revokes it too.
 - **Data ownership:** every patient belongs to the user who created it. A user can't read, update or delete another user's patients.
 - **Patients and appointments:** full CRUD with partial updates (`PATCH`).
 - **Transactional email** through [Resend](https://resend.com).
@@ -119,23 +122,25 @@ npm run dev              # http://localhost:3000, reloads on save
 
 Interactive documentation at **`http://localhost:3000/docs`** (source in [`docs/openapi.yaml`](docs/openapi.yaml)).
 
-| Method   | Endpoint            | Auth | Description                             |
-| -------- | ------------------- | :--: | --------------------------------------- |
-| `POST`   | `/auth/register`    |      | Create a user (409 if the email exists) |
-| `POST`   | `/auth/login`       |      | Get a JWT valid for 1 hour              |
-| `GET`    | `/patients`         | Yes  | List your patients                      |
-| `GET`    | `/patients/:id`     | Yes  | Get one of your patients                |
-| `POST`   | `/patients`         | Yes  | Create a patient                        |
-| `PATCH`  | `/patients/:id`     | Yes  | Update some fields                      |
-| `DELETE` | `/patients/:id`     | Yes  | Delete a patient                        |
-| `GET`    | `/appointments`     | Yes  | List appointments                       |
-| `GET`    | `/appointments/:id` | Yes  | Get an appointment                      |
-| `POST`   | `/appointments`     | Yes  | Create an appointment                   |
-| `PATCH`  | `/appointments/:id` | Yes  | Update some fields                      |
-| `DELETE` | `/appointments/:id` | Yes  | Delete an appointment                   |
-| `POST`   | `/emails`           | Yes  | Send an email                           |
+| Method   | Endpoint            | Auth | Description                                       |
+| -------- | ------------------- | :--: | ------------------------------------------------- |
+| `POST`   | `/auth/register`    |      | Create a user (409 if the email exists)           |
+| `POST`   | `/auth/login`       |      | Get an access token and a refresh cookie          |
+| `POST`   | `/auth/refresh`     |      | Rotate the refresh cookie, get a new access token |
+| `POST`   | `/auth/logout`      |      | Revoke the session and clear the cookie           |
+| `GET`    | `/patients`         | Yes  | List your patients                                |
+| `GET`    | `/patients/:id`     | Yes  | Get one of your patients                          |
+| `POST`   | `/patients`         | Yes  | Create a patient                                  |
+| `PATCH`  | `/patients/:id`     | Yes  | Update some fields                                |
+| `DELETE` | `/patients/:id`     | Yes  | Delete a patient                                  |
+| `GET`    | `/appointments`     | Yes  | List appointments                                 |
+| `GET`    | `/appointments/:id` | Yes  | Get an appointment                                |
+| `POST`   | `/appointments`     | Yes  | Create an appointment                             |
+| `PATCH`  | `/appointments/:id` | Yes  | Update some fields                                |
+| `DELETE` | `/appointments/:id` | Yes  | Delete an appointment                             |
+| `POST`   | `/emails`           | Yes  | Send an email                                     |
 
-Protected endpoints require the header `Authorization: Bearer <token>`.
+Protected endpoints require the header `Authorization: Bearer <token>`. `/auth/refresh` and `/auth/logout` read the refresh token from its cookie instead.
 
 ## Testing
 
@@ -157,7 +162,8 @@ Locally, the integration tests read `DATABASE_URL` from `.env.test`, for example
 ## Security
 
 - Passwords hashed with **bcrypt**; never stored in plain text.
-- **Short-lived JWTs** (1 hour).
+- **Short-lived access tokens** (15 minutes) and **server-side sessions** that can be revoked at any time.
+- **Refresh tokens stored only as SHA-256 hashes**, compared in constant time, and sent in an `httpOnly`, `SameSite` cookie scoped to `/auth`.
 - **Parameterized queries** (`$1`, `$2`) everywhere, so input is never interpreted as SQL.
 - **Rate limiting** on authentication endpoints against brute force.
 - **CORS** restricted to the configured origins.
@@ -188,8 +194,21 @@ Locally, the integration tests read `DATABASE_URL` from `.env.test`, for example
 - [x] OpenAPI documentation with Swagger UI
 - [x] Unit tests with mocks and integration tests on a real database
 - [x] CI with GitHub Actions and a Docker image
+- [x] Revocable sessions with refresh token rotation
 - [ ] Ownership rules for appointments
 - [ ] Schema-based input validation on every endpoint
 - [ ] Custom error classes handled by the global error middleware
-- [ ] Refresh tokens and token revocation
+- [ ] Roles and permissions per clinic member
+- [ ] Stable `{ code, message }` error bodies
 - [ ] Public deployment with live Swagger docs
+
+## Documentation
+
+- [`docs/architecture.md`](docs/architecture.md): layers, request lifecycle and design FAQ.
+- [`docs/adr/`](docs/adr/): architecture decision records.
+- [`docs/reference/`](docs/reference/): commands, API usage and testing guides.
+- [`AGENTS.md`](AGENTS.md): engineering rules for contributors.
+
+## License
+
+[MIT](LICENSE)
