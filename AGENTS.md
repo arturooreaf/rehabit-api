@@ -2,7 +2,7 @@
 
 REST API to manage **patients and appointments** for a physiotherapy clinic, with authentication and per-user data ownership. These are the rules any contributor, human or tool, follows in this repository.
 
-How the code is today: [`docs/architecture.md`](docs/architecture.md).
+How the code is today: [`docs/architecture.md`](docs/architecture.md). Decisions: [`docs/adr/`](docs/adr/).
 
 ## Naming Conventions
 

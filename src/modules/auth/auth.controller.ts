@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import * as authService from "./auth.service";
 import { logger } from "../../common/logger";
+import { REFRESH_COOKIE_NAME, refreshCookieOptions } from "./refresh-cookie";
 
 export async function register(req: Request, res: Response) {
   try {
@@ -22,9 +23,26 @@ export async function login(req: Request, res: Response) {
     if (!result) {
       return res.status(401).json({ error: "Invalid credentials" });
     }
-    res.status(200).json(result);
+    res.cookie(REFRESH_COOKIE_NAME, result.refreshToken, refreshCookieOptions);
+    res.status(200).json({ token: result.token, user: result.user });
   } catch (error) {
     logger.error({ err: error }, "Error logging in");
     res.status(500).json({ error: "Error logging in" });
   }
+}
+
+export async function refresh(req: Request, res: Response) {
+  const result = await authService.refresh(req.cookies[REFRESH_COOKIE_NAME]);
+  if (result.outcome === "invalid") {
+    res.clearCookie(REFRESH_COOKIE_NAME, refreshCookieOptions);
+    return res.status(401).json({ error: "Session expired" });
+  }
+  res.cookie(REFRESH_COOKIE_NAME, result.refreshToken, refreshCookieOptions);
+  res.status(200).json({ token: result.token });
+}
+
+export async function logout(req: Request, res: Response) {
+  await authService.logout(req.cookies[REFRESH_COOKIE_NAME]);
+  res.clearCookie(REFRESH_COOKIE_NAME, refreshCookieOptions);
+  res.status(204).end();
 }

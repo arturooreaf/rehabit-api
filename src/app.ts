@@ -1,4 +1,5 @@
 import express from "express";
+import cookieParser from "cookie-parser";
 import patientRoutes from "./modules/patients/patient.routes";
 import appointmentRoutes from "./modules/appointments/appointment.routes";
 import requestLogger from "./common/middlewares/logger.middleware";
@@ -19,6 +20,7 @@ app.set("trust proxy", 1);
 // global middlewares
 app.use(corsMiddleware);
 app.use(express.json());
+app.use(cookieParser());
 // documentation
 const openapiPath = path.join(__dirname, "../docs/openapi.yaml");
 const openapiDocument = YAML.parse(readFileSync(openapiPath, "utf8"));

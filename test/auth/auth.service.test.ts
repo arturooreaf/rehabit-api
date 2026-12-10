@@ -1,8 +1,16 @@
 jest.mock("../../src/modules/auth/infra/repositories/user.repository");
+jest.mock("../../src/modules/auth/infra/repositories/session.repository");
 
 import * as authService from "../../src/modules/auth/auth.service";
 import { aUser } from "../builders";
-import { aUserWithPassword, givenUsers, PASSWORD, users } from "./helpers";
+import {
+  aUserWithPassword,
+  givenNewSessionsAreSaved,
+  givenUsers,
+  PASSWORD,
+  SESSION_ID,
+  users,
+} from "./helpers";
 
 // A unit test of the service alone: no HTTP, no Express, no database.
 // Only the repository is fake (a mock).
@@ -62,7 +70,8 @@ describe("authService.login", () => {
     expect(result).toBeNull();
   });
 
-  it("answers a token and the public user for the right password", async () => {
+  it("answers a token, a refresh token and the public user for the right password", async () => {
+    givenNewSessionsAreSaved();
     givenUsers(
       await aUserWithPassword(PASSWORD, { id: 4, email: "a@example.com" }),
     );
@@ -74,6 +83,7 @@ describe("authService.login", () => {
 
     expect(result).toEqual({
       token: expect.any(String),
+      refreshToken: expect.stringMatching(new RegExp(`^${SESSION_ID}\\.`)),
       user: { id: 4, email: "a@example.com", name: "Laura Gómez" },
     });
   });

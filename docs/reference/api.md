@@ -50,12 +50,16 @@ Expected response: `Welcome to Clinica API`
 The API uses **JWT**. The flow is:
 
 1. `POST /auth/register` — creates the account
-2. `POST /auth/login` — returns a token
-3. The token is sent in the `Authorization: Bearer <token>` header on every
-   other request
+2. `POST /auth/login` — returns an access token and sets a `refreshToken`
+   cookie
+3. The access token is sent in the `Authorization: Bearer <token>` header on
+   every other request
+4. `POST /auth/refresh` — trades the cookie for a new access token
+5. `POST /auth/logout` — revokes the session
 
-The token **expires one hour** after it is issued. After that you have to log
-in again.
+The access token **expires after 15 minutes**. The session lasts **7 days
+from login**: the refresh token rotates on every refresh, but the expiry does
+not move, so after 7 days the user logs in again.
 
 ### 2.1 Registration
 
@@ -103,6 +107,10 @@ email does not exist and when the password does not match. The response is
 deliberately identical in both cases so registered users cannot be
 enumerated.
 
+The `Set-Cookie` header of the answer carries the refresh token:
+`refreshToken=<sessionId>.<secret>; Path=/auth; HttpOnly; SameSite=Lax`.
+It is never in the body.
+
 ### 2.3 Using the token
 
 To reuse it easily during a testing session:
@@ -118,7 +126,28 @@ TOKEN=$(curl -s -X POST http://localhost:3000/auth/login \
 curl http://localhost:3000/patients -H "Authorization: Bearer $TOKEN"
 ```
 
-### 2.4 Responses without a valid token
+### 2.4 Refreshing and logging out
+
+`curl` keeps cookies in a file with `-c` (save) and `-b` (send):
+
+```bash
+curl -s -c cookies.txt -X POST http://localhost:3000/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"demo@example.com","password":"Example123"}'
+
+curl -s -b cookies.txt -c cookies.txt -X POST http://localhost:3000/auth/refresh
+# 200 {"token":"eyJ..."} and a NEW cookie: the old one no longer works
+
+curl -s -b cookies.txt -c cookies.txt -X POST http://localhost:3000/auth/logout
+# 204: the session is revoked; the next refresh answers 401
+```
+
+| Situation of the refresh cookie                 | Code | Body                           |
+| ----------------------------------------------- | ---- | ------------------------------ |
+| Missing, malformed, expired, revoked or unknown | 401  | `{"error":"Session expired"}`  |
+| An old one (already rotated) of a live session  | 401  | the session is revoked as well |
+
+### 2.5 Responses without a valid token
 
 | Situation                 | Code | Body                                   |
 | ------------------------- | ---- | -------------------------------------- |

@@ -8,7 +8,7 @@ export { pool };
 // the same clean database. setup-env.ts guarantees this is a *_test database.
 export async function resetDatabase(): Promise<void> {
   await pool.query(
-    "TRUNCATE TABLE appointments, patients, users RESTART IDENTITY CASCADE",
+    "TRUNCATE TABLE sessions, appointments, patients, users RESTART IDENTITY CASCADE",
   );
 }
 
@@ -59,7 +59,9 @@ export async function insertAppointment(
   return result.rows[0];
 }
 
-export async function countRows(table: "users" | "patients" | "appointments") {
+export async function countRows(
+  table: "users" | "patients" | "appointments" | "sessions",
+) {
   const result = await pool.query(`SELECT count(*)::int AS n FROM ${table}`);
   return result.rows[0].n as number;
 }

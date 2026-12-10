@@ -14,6 +14,14 @@ here.
 
 ---
 
+## Decisions (ADRs)
+
+| Document                                                           | What for                                                                    |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| [`adr/0003-revocable-sessions.md`](adr/0003-revocable-sessions.md) | Why sessions use a short access token, a rotated refresh cookie and a table |
+
+---
+
 ## Day-to-day reference
 
 | Document                                         | What for                                                                                                              |

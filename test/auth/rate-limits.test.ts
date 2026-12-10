@@ -1,8 +1,14 @@
 // No limiter mock here: this file tests the REAL rate limiters.
 jest.mock("../../src/modules/auth/infra/repositories/user.repository");
+jest.mock("../../src/modules/auth/infra/repositories/session.repository");
 
 import { api } from "../helpers";
-import { aUserWithPassword, givenUsers, PASSWORD } from "./helpers";
+import {
+  aUserWithPassword,
+  givenNewSessionsAreSaved,
+  givenUsers,
+  PASSWORD,
+} from "./helpers";
 
 const email = "laura.fisio@example.com";
 
@@ -10,6 +16,8 @@ const email = "laura.fisio@example.com";
 // sets the client IP: each test uses its own IP and starts from zero.
 let nextIp = 1;
 const fromANewIp = () => ({ "X-Forwarded-For": `203.0.113.${nextIp++}` });
+
+beforeEach(givenNewSessionsAreSaved);
 
 describe("login and register attempts", () => {
   it("block the sixth failed login from the same IP with a 429", async () => {
