@@ -244,9 +244,23 @@ graph LR
 
     E["POST /auth/login"] --> F["SELECT user by email"]
     F --> G["bcrypt.compare"]
-    G --> H["jwt.sign({userId}, JWT_SECRET, 1h)"]
-    H --> I["200 + token"]
+    G --> H["INSERT INTO sessions<br/>(hash of the refresh secret, 7 days)"]
+    H --> I["200 + access token (15 min)<br/>+ refreshToken cookie"]
+
+    J["POST /auth/refresh"] --> K["SELECT session by id"]
+    K --> L["alive and the secret matches?"]
+    L --> M["UPDATE: new hash (rotation)"]
+    M --> N["200 + new access token<br/>+ new cookie"]
+
+    O["POST /auth/logout"] --> P["UPDATE sessions SET revoked_at = now()"]
+    P --> Q["204 + cookie cleared"]
 ```
+
+Sessions are revocable (see [ADR 0003](adr/0003-revocable-sessions.md)): the
+access token is a short JWT checked without touching the database, and the
+refresh token lives in an `httpOnly` cookie that only goes to `/auth`. An old
+refresh token coming back revokes the whole session, because it means
+someone kept a copy.
 
 Two security decisions live in there:
 
