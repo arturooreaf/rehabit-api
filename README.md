@@ -191,19 +191,11 @@ Locally, the integration tests read `DATABASE_URL` from `.env.test`, for example
 
 ## Roadmap
 
-- [x] CRUD for patients and appointments
-- [x] Authentication with JWT and bcrypt
-- [x] Per-user ownership of patients
-- [x] OpenAPI documentation with Swagger UI
-- [x] Unit tests with mocks and integration tests on a real database
-- [x] CI with GitHub Actions and a Docker image
-- [ ] Ownership rules for appointments
-- [ ] Schema-based input validation on every endpoint
-- [ ] Custom error classes handled by the global error middleware
-- [ ] Revocable sessions with refresh token rotation (in review)
-- [ ] Roles and permissions per clinic member
-- [ ] Stable `{ code, message }` error bodies
-- [ ] Public deployment with live Swagger docs
+- Revocable sessions with refresh token rotation (in review)
+- Ownership rules for appointments
+- Schema-based input validation and stable `{ code, message }` error bodies
+- Roles and permissions per clinic member
+- Public deployment with live API docs
 
 ## Documentation
 
