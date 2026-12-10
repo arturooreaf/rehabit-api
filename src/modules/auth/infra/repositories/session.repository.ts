@@ -27,7 +27,10 @@ function toSession(row: SessionRow): Session {
 
 export async function create(newSession: CreateSessionInput): Promise<Session> {
   const result = await pool.query<SessionRow>(
-    "INSERT INTO sessions (user_id, refresh_token_hash, expires_at) VALUES ($1, $2, $3) RETURNING id, user_id, refresh_token_hash, expires_at, revoked_at, last_used_at, created_at, updated_at",
+    `INSERT INTO sessions (user_id, refresh_token_hash, expires_at)
+     VALUES ($1, $2, $3)
+     RETURNING id, user_id, refresh_token_hash, expires_at,
+              revoked_at, last_used_at, created_at, updated_at`,
     [newSession.userId, newSession.refreshTokenHash, newSession.expiresAt],
   );
   const createdRow = result.rows[0];
@@ -41,7 +44,10 @@ export async function findById(
   sessionId: string,
 ): Promise<Session | undefined> {
   const result = await pool.query<SessionRow>(
-    "SELECT id, user_id, refresh_token_hash, expires_at, revoked_at, last_used_at, created_at, updated_at FROM sessions WHERE id = $1",
+    `SELECT id, user_id, refresh_token_hash, expires_at,
+            revoked_at, last_used_at, created_at, updated_at
+     FROM sessions
+     WHERE id = $1`,
     [sessionId],
   );
   const foundRow = result.rows[0];
@@ -57,7 +63,16 @@ export async function rotate(
   newRefreshTokenHash: string,
 ): Promise<Session | undefined> {
   const result = await pool.query<SessionRow>(
-    "UPDATE sessions SET refresh_token_hash = $3, last_used_at = now(), updated_at = now() WHERE id = $1 AND refresh_token_hash = $2 AND revoked_at IS NULL AND expires_at > now() RETURNING id, user_id, refresh_token_hash, expires_at, revoked_at, last_used_at, created_at, updated_at",
+    `UPDATE sessions
+     SET refresh_token_hash = $3,
+         last_used_at = now(),
+         updated_at = now()
+     WHERE id = $1
+       AND refresh_token_hash = $2
+       AND revoked_at IS NULL
+       AND expires_at > now()
+     RETURNING id, user_id, refresh_token_hash, expires_at,
+              revoked_at, last_used_at, created_at, updated_at`,
     [sessionId, oldRefreshTokenHash, newRefreshTokenHash],
   );
   const rotatedRow = result.rows[0];
@@ -69,7 +84,11 @@ export async function rotate(
 
 export async function revoke(sessionId: string): Promise<void> {
   await pool.query(
-    "UPDATE sessions SET revoked_at = now(), updated_at = now() WHERE id = $1 AND revoked_at IS NULL",
+    `UPDATE sessions
+     SET revoked_at = now(),
+         updated_at = now()
+     WHERE id = $1
+       AND revoked_at IS NULL`,
     [sessionId],
   );
 }
