@@ -40,3 +40,9 @@ export async function refresh(req: Request, res: Response) {
   res.cookie(REFRESH_COOKIE_NAME, result.refreshToken, refreshCookieOptions);
   res.status(200).json({ token: result.token });
 }
+
+export async function logout(req: Request, res: Response) {
+  await authService.logout(req.cookies[REFRESH_COOKIE_NAME]);
+  res.clearCookie(REFRESH_COOKIE_NAME, refreshCookieOptions);
+  res.status(204).end();
+}

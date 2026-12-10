@@ -123,6 +123,22 @@ export async function refresh(
   };
 }
 
+export async function logout(refreshToken: string | undefined): Promise<void> {
+  const parsed = refreshToken ? parseRefreshToken(refreshToken) : undefined;
+  if (!parsed) {
+    return;
+  }
+
+  const session = await sessionRepository.findById(parsed.sessionId);
+  if (
+    session &&
+    refreshSecretMatches(parsed.secret, session.refreshTokenHash)
+  ) {
+    await sessionRepository.revoke(session.id);
+    logger.info({ sessionId: session.id, userId: session.userId }, "Logout");
+  }
+}
+
 function signAccessToken(userId: number, sessionId: string): string {
   return jwt.sign({ userId, sessionId }, JWT_SECRET, { expiresIn: "15m" });
 }
