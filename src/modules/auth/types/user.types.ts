@@ -27,5 +27,6 @@ export interface LoginInput {
 }
 export interface LoginResult {
   token: string;
+  refreshToken: string;
   user: UserView;
 }

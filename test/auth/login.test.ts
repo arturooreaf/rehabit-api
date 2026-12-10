@@ -2,17 +2,29 @@ jest.mock("../../src/common/middlewares/rateLimit.middleware", () =>
   jest.requireActual("../mocks").passThroughLimiters(),
 );
 jest.mock("../../src/modules/auth/infra/repositories/user.repository");
+jest.mock("../../src/modules/auth/infra/repositories/session.repository");
 jest.mock("../../src/modules/patients/infra/repositories/patient.repository");
 
 import jwt from "jsonwebtoken";
 import { JWT_SECRET } from "../../src/common/config/env";
 import { api, bearer } from "../helpers";
 import { patients } from "../patients/helpers";
-import { aUserWithPassword, givenUsers, PASSWORD, users } from "./helpers";
+import { hashRefreshSecret } from "../../src/modules/auth/refresh-token";
+import {
+  aUserWithPassword,
+  givenNewSessionsAreSaved,
+  givenUsers,
+  PASSWORD,
+  SESSION_ID,
+  sessions,
+  users,
+} from "./helpers";
 
 const email = "laura.fisio@example.com";
 
 describe("POST /auth/login", () => {
+  beforeEach(givenNewSessionsAreSaved);
+
   it("answers 200 with a token and the user's public data", async () => {
     givenUsers(await aUserWithPassword(PASSWORD, { id: 7, email }));
 
@@ -28,7 +40,7 @@ describe("POST /auth/login", () => {
     expect(JSON.stringify(response.body)).not.toContain("password");
   });
 
-  it("signs a token that carries the user id and lasts one hour", async () => {
+  it("signs a token that carries the user and the session and lasts 15 minutes", async () => {
     givenUsers(await aUserWithPassword(PASSWORD, { id: 7, email }));
 
     const response = await api()
@@ -40,7 +52,61 @@ describe("POST /auth/login", () => {
       JWT_SECRET,
     ) as jwt.JwtPayload;
     expect(payload.userId).toBe(7);
-    expect(payload.exp! - payload.iat!).toBe(60 * 60);
+    expect(payload.sessionId).toBe(SESSION_ID);
+    expect(payload.exp! - payload.iat!).toBe(15 * 60);
+  });
+
+  it("sets the refresh token in an httpOnly cookie that only goes to /auth", async () => {
+    givenUsers(await aUserWithPassword(PASSWORD, { id: 7, email }));
+
+    const response = await api()
+      .post("/auth/login")
+      .send({ email, password: PASSWORD });
+
+    const cookie = response.headers["set-cookie"]?.[0] ?? "";
+    expect(cookie).toMatch(new RegExp(`^refreshToken=${SESSION_ID}\\.`));
+    expect(cookie).toContain("HttpOnly");
+    expect(cookie).toContain("Path=/auth");
+    expect(cookie).toContain("SameSite=Lax");
+    expect(response.body).not.toHaveProperty("refreshToken");
+  });
+
+  it("saves only the hash of the refresh secret, never the secret", async () => {
+    givenUsers(await aUserWithPassword(PASSWORD, { id: 7, email }));
+
+    const response = await api()
+      .post("/auth/login")
+      .send({ email, password: PASSWORD });
+
+    const cookie = response.headers["set-cookie"]?.[0] ?? "";
+    const secret = cookie.split(";")[0]!.split(".")[1]!;
+    expect(sessions.create).toHaveBeenCalledWith({
+      userId: 7,
+      refreshTokenHash: hashRefreshSecret(secret),
+      expiresAt: expect.any(Date),
+    });
+  });
+
+  it("opens a session that lasts seven days", async () => {
+    givenUsers(await aUserWithPassword(PASSWORD, { id: 7, email }));
+
+    await api().post("/auth/login").send({ email, password: PASSWORD });
+
+    const expiresAt = sessions.create.mock.calls[0]![0].expiresAt;
+    const sevenDays = 7 * 24 * 60 * 60 * 1000;
+    expect(expiresAt.getTime() - Date.now()).toBeGreaterThan(sevenDays - 5000);
+    expect(expiresAt.getTime() - Date.now()).toBeLessThanOrEqual(sevenDays);
+  });
+
+  it("opens no session when the password is wrong", async () => {
+    givenUsers(await aUserWithPassword(PASSWORD, { email }));
+
+    const response = await api()
+      .post("/auth/login")
+      .send({ email, password: "not-the-password" });
+
+    expect(sessions.create).not.toHaveBeenCalled();
+    expect(response.headers["set-cookie"]).toBeUndefined();
   });
 
   it("gives a token that opens the protected routes", async () => {

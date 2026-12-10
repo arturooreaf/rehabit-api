@@ -1,6 +1,13 @@
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import * as userRepository from "./infra/repositories/user.repository";
+import * as sessionRepository from "./infra/repositories/session.repository";
+import {
+  buildRefreshToken,
+  generateRefreshSecret,
+  hashRefreshSecret,
+} from "./refresh-token";
+import { REFRESH_TOKEN_TTL_DAYS } from "./refresh-cookie";
 import { logger } from "../../common/logger";
 import {
   LoginInput,
@@ -52,12 +59,27 @@ export async function login(data: LoginInput): Promise<LoginResult | null> {
     return null;
   }
 
-  const token = jwt.sign({ userId: user.id }, JWT_SECRET, { expiresIn: "1h" });
+  const refreshSecret = generateRefreshSecret();
+  const session = await sessionRepository.create({
+    userId: user.id,
+    refreshTokenHash: hashRefreshSecret(refreshSecret),
+    expiresAt: refreshTokenExpiry(),
+  });
 
-  logger.info({ userId: user.id }, "Login successful");
+  logger.info({ userId: user.id, sessionId: session.id }, "Login successful");
 
   return {
-    token,
+    token: signAccessToken(user.id, session.id),
+    refreshToken: buildRefreshToken(session.id, refreshSecret),
     user: { id: user.id, email: user.email, name: user.name },
   };
+}
+
+function signAccessToken(userId: number, sessionId: string): string {
+  return jwt.sign({ userId, sessionId }, JWT_SECRET, { expiresIn: "15m" });
+}
+
+function refreshTokenExpiry(): Date {
+  const dayInMs = 24 * 60 * 60 * 1000;
+  return new Date(Date.now() + REFRESH_TOKEN_TTL_DAYS * dayInMs);
 }

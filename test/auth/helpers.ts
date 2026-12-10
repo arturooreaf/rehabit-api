@@ -1,5 +1,8 @@
 import bcrypt from "bcrypt";
 import * as userRepository from "../../src/modules/auth/infra/repositories/user.repository";
+import * as sessionRepository from "../../src/modules/auth/infra/repositories/session.repository";
+import { hashRefreshSecret } from "../../src/modules/auth/refresh-token";
+import type { Session } from "../../src/modules/auth/types/session.types";
 import { aUser } from "../builders";
 import type { User } from "../../src/modules/auth/types/user.types";
 
@@ -24,5 +27,29 @@ export async function aUserWithPassword(
 export function givenUsers(...known: User[]): void {
   users.findByEmail.mockImplementation(async (email) =>
     known.find((user) => user.email === email),
+  );
+}
+
+export const sessions = jest.mocked(sessionRepository);
+
+export const SESSION_ID = "11111111-1111-4111-8111-111111111111";
+
+export function aSession(overrides: Partial<Session> = {}): Session {
+  return {
+    id: SESSION_ID,
+    userId: 7,
+    refreshTokenHash: hashRefreshSecret("the-current-secret"),
+    expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+    revokedAt: null,
+    lastUsedAt: null,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    ...overrides,
+  };
+}
+
+export function givenNewSessionsAreSaved(): void {
+  sessions.create.mockImplementation(async (newSession) =>
+    aSession(newSession),
   );
 }
