@@ -1,4 +1,4 @@
-# Engineering rules - clinica-api
+# Engineering rules - rehabit-api
 
 REST API to manage **patients and appointments** for a physiotherapy clinic, with authentication and per-user data ownership. These are the rules any contributor, human or tool, follows in this repository.
 

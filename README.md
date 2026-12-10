@@ -1,6 +1,6 @@
-# clinica-api
+# rehabit-api
 
-[![CI](https://github.com/arturooreaf/clinica-api/actions/workflows/ci.yml/badge.svg)](https://github.com/arturooreaf/clinica-api/actions/workflows/ci.yml)
+[![CI](https://github.com/arturooreaf/rehabit-api/actions/workflows/ci.yml/badge.svg)](https://github.com/arturooreaf/rehabit-api/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)
 ![Node.js](https://img.shields.io/badge/Node.js_24-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
@@ -13,6 +13,13 @@ REST API behind **Rehabit**, the online schedule for a physiotherapy clinic: pat
 The web client lives in [rehabit-app](https://github.com/arturooreaf/rehabit-app).
 
 Built with Node.js, TypeScript and Express on top of PostgreSQL, using plain SQL with parameterized queries, versioned migrations and integration tests against a real database.
+
+## Highlights
+
+- **Layered architecture** (routes → controller → service → repository) with one folder per domain module and SQL confined to repositories.
+- **Per-user data isolation** enforced in the SQL itself and verified by integration tests with two users.
+- **Tested against a real PostgreSQL** in CI, with a guard that refuses to run unless the database name ends in `_test`.
+- **Production habits:** fail-fast configuration, structured JSON logs with secret redaction, rate limiting, Docker image built on every push.
 
 ---
 
@@ -188,19 +195,10 @@ Locally, the integration tests read `DATABASE_URL` from `.env.test`, for example
 
 ## Roadmap
 
-- [x] CRUD for patients and appointments
-- [x] Authentication with JWT and bcrypt
-- [x] Per-user ownership of patients
-- [x] OpenAPI documentation with Swagger UI
-- [x] Unit tests with mocks and integration tests on a real database
-- [x] CI with GitHub Actions and a Docker image
-- [x] Revocable sessions with refresh token rotation
-- [ ] Ownership rules for appointments
-- [ ] Schema-based input validation on every endpoint
-- [ ] Custom error classes handled by the global error middleware
-- [ ] Roles and permissions per clinic member
-- [ ] Stable `{ code, message }` error bodies
-- [ ] Public deployment with live Swagger docs
+- Ownership rules for appointments
+- Schema-based input validation and stable `{ code, message }` error bodies
+- Roles and permissions per clinic member
+- Public deployment with live API docs
 
 ## Documentation
 
