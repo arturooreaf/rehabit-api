@@ -8,9 +8,18 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL_16-4169E1?style=flat-square&logo=postgresql&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white)
 
-REST API to manage **patients and appointments** for a clinic, with user authentication and per-user data ownership.
+REST API behind **Rehabit**, the online schedule for a physiotherapy clinic: patients, appointments, authentication and per-user data ownership.
+
+The web client lives in [rehabit-app](https://github.com/arturooreaf/rehabit-app).
 
 Built with Node.js, TypeScript and Express on top of PostgreSQL, using plain SQL with parameterized queries, versioned migrations and integration tests against a real database.
+
+## Highlights
+
+- **Layered architecture** (routes → controller → service → repository) with one folder per domain module and SQL confined to repositories.
+- **Per-user data isolation** enforced in the SQL itself and verified by integration tests with two users.
+- **Tested against a real PostgreSQL** in CI, with a guard that refuses to run unless the database name ends in `_test`.
+- **Production habits:** fail-fast configuration, structured JSON logs with secret redaction, rate limiting, Docker image built on every push.
 
 ---
 
@@ -191,5 +200,17 @@ Locally, the integration tests read `DATABASE_URL` from `.env.test`, for example
 - [ ] Ownership rules for appointments
 - [ ] Schema-based input validation on every endpoint
 - [ ] Custom error classes handled by the global error middleware
-- [ ] Refresh tokens and token revocation
+- [ ] Revocable sessions with refresh token rotation (in review)
+- [ ] Roles and permissions per clinic member
+- [ ] Stable `{ code, message }` error bodies
 - [ ] Public deployment with live Swagger docs
+
+## Documentation
+
+- [`docs/architecture.md`](docs/architecture.md): layers, request lifecycle and design FAQ.
+- [`docs/reference/`](docs/reference/): commands, API usage and testing guides.
+- [`AGENTS.md`](AGENTS.md): engineering rules for contributors.
+
+## License
+
+[MIT](LICENSE)
