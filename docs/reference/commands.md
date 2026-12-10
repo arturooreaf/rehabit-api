@@ -263,7 +263,7 @@ The specification is in `docs/openapi.yaml`. After changing it, reloading the
 browser is enough: it is read when the server starts, so if `npm run dev` is
 running the reload is automatic.
 
-**Postman collection** — `docs/postman/clinica-api.postman_collection.json`.
+**Postman collection** — `docs/postman/rehabit-api.postman_collection.json`.
 Import it into Postman with _Import > Raw text_.
 
 ---

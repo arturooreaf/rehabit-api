@@ -9,8 +9,8 @@
 
 ## 1. First things first: this is NOT hexagonal architecture
 
-It is worth making this clear from the start, because it is exactly the kind
-of thing you may be asked about in a code review or an interview.
+It is worth making this clear from the start, because the `infra/` folder
+often makes people assume otherwise.
 
 What you have is a **layered architecture**, with an `infra/` folder that
 nods to the hexagonal idea. They are not the same:
@@ -300,7 +300,7 @@ such.
 
 ---
 
-## 9. Questions you may be asked, and the short answer
+## 9. Design FAQ
 
 **Why do you separate `app.ts` from `server.ts`?**
 Because importing `app.ts` does not open any port. That is what lets
