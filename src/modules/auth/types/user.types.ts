@@ -30,3 +30,7 @@ export interface LoginResult {
   refreshToken: string;
   user: UserView;
 }
+
+export type RefreshResult =
+  | { outcome: "refreshed"; token: string; refreshToken: string }
+  | { outcome: "invalid" };

@@ -30,3 +30,13 @@ export async function login(req: Request, res: Response) {
     res.status(500).json({ error: "Error logging in" });
   }
 }
+
+export async function refresh(req: Request, res: Response) {
+  const result = await authService.refresh(req.cookies[REFRESH_COOKIE_NAME]);
+  if (result.outcome === "invalid") {
+    res.clearCookie(REFRESH_COOKIE_NAME, refreshCookieOptions);
+    return res.status(401).json({ error: "Session expired" });
+  }
+  res.cookie(REFRESH_COOKIE_NAME, result.refreshToken, refreshCookieOptions);
+  res.status(200).json({ token: result.token });
+}

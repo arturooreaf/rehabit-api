@@ -1,0 +1,133 @@
+jest.mock("../../src/common/middlewares/rateLimit.middleware", () =>
+  jest.requireActual("../mocks").passThroughLimiters(),
+);
+jest.mock("../../src/modules/auth/infra/repositories/session.repository");
+
+import jwt from "jsonwebtoken";
+import { JWT_SECRET } from "../../src/common/config/env";
+import { hashRefreshSecret } from "../../src/modules/auth/refresh-token";
+import { api } from "../helpers";
+import { aSession, SESSION_ID, sessions } from "./helpers";
+
+const withRefreshCookie = (token: string) => ({
+  Cookie: `refreshToken=${token}`,
+});
+const currentToken = `${SESSION_ID}.the-current-secret`;
+
+describe("POST /auth/refresh", () => {
+  it("gives a new access token for the session and rotates the refresh token", async () => {
+    sessions.findById.mockResolvedValue(aSession({ userId: 7 }));
+    sessions.rotate.mockResolvedValue(aSession({ userId: 7 }));
+
+    const response = await api()
+      .post("/auth/refresh")
+      .set(withRefreshCookie(currentToken));
+
+    expect(response.status).toBe(200);
+    const payload = jwt.verify(
+      response.body.token,
+      JWT_SECRET,
+    ) as jwt.JwtPayload;
+    expect(payload).toMatchObject({ userId: 7, sessionId: SESSION_ID });
+    const cookie = response.headers["set-cookie"]?.[0] ?? "";
+    expect(cookie).toMatch(new RegExp(`^refreshToken=${SESSION_ID}\\.`));
+    expect(cookie).not.toContain("the-current-secret");
+    expect(sessions.rotate).toHaveBeenCalledWith(
+      SESSION_ID,
+      hashRefreshSecret("the-current-secret"),
+      expect.not.stringMatching(hashRefreshSecret("the-current-secret")),
+    );
+  });
+
+  it("answers 401 without a cookie", async () => {
+    const response = await api().post("/auth/refresh");
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ error: "Session expired" });
+    expect(sessions.findById).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["an empty cookie", ""],
+    ["no secret", SESSION_ID],
+    ["a session id that is not a uuid", "1.the-current-secret"],
+    ["too many parts", `${SESSION_ID}.a.b`],
+  ])("answers 401 for %s", async (_case, token) => {
+    const response = await api()
+      .post("/auth/refresh")
+      .set(withRefreshCookie(token));
+
+    expect(response.status).toBe(401);
+    expect(sessions.findById).not.toHaveBeenCalled();
+  });
+
+  it("answers 401 and clears the cookie for a session that does not exist", async () => {
+    sessions.findById.mockResolvedValue(undefined);
+
+    const response = await api()
+      .post("/auth/refresh")
+      .set(withRefreshCookie(currentToken));
+
+    expect(response.status).toBe(401);
+    expect(response.headers["set-cookie"]?.[0]).toMatch(/^refreshToken=;/);
+  });
+
+  it("answers 401 for a revoked session", async () => {
+    sessions.findById.mockResolvedValue(aSession({ revokedAt: new Date() }));
+
+    const response = await api()
+      .post("/auth/refresh")
+      .set(withRefreshCookie(currentToken));
+
+    expect(response.status).toBe(401);
+    expect(sessions.rotate).not.toHaveBeenCalled();
+  });
+
+  it("answers 401 for an expired session", async () => {
+    sessions.findById.mockResolvedValue(
+      aSession({ expiresAt: new Date(Date.now() - 1000) }),
+    );
+
+    const response = await api()
+      .post("/auth/refresh")
+      .set(withRefreshCookie(currentToken));
+
+    expect(response.status).toBe(401);
+    expect(sessions.rotate).not.toHaveBeenCalled();
+  });
+
+  it("revokes the whole session when an old refresh token comes back", async () => {
+    sessions.findById.mockResolvedValue(aSession());
+
+    const response = await api()
+      .post("/auth/refresh")
+      .set(withRefreshCookie(`${SESSION_ID}.an-old-secret`));
+
+    expect(response.status).toBe(401);
+    expect(sessions.revoke).toHaveBeenCalledWith(SESSION_ID);
+    expect(sessions.rotate).not.toHaveBeenCalled();
+  });
+
+  it("answers 401 to the loser of two refreshes at once, without revoking", async () => {
+    sessions.findById.mockResolvedValue(aSession());
+    sessions.rotate.mockResolvedValue(undefined);
+
+    const response = await api()
+      .post("/auth/refresh")
+      .set(withRefreshCookie(currentToken));
+
+    expect(response.status).toBe(401);
+    expect(sessions.revoke).not.toHaveBeenCalled();
+  });
+
+  it("answers 500 without details when the database fails", async () => {
+    sessions.findById.mockRejectedValue(new Error("connection refused"));
+
+    const response = await api()
+      .post("/auth/refresh")
+      .set(withRefreshCookie(currentToken));
+
+    expect(response.status).toBe(500);
+    expect(response.body).toEqual({ error: "Internal server error" });
+  });
+});

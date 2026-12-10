@@ -6,12 +6,15 @@ import {
   buildRefreshToken,
   generateRefreshSecret,
   hashRefreshSecret,
+  parseRefreshToken,
+  refreshSecretMatches,
 } from "./refresh-token";
 import { REFRESH_TOKEN_TTL_DAYS } from "./refresh-cookie";
 import { logger } from "../../common/logger";
 import {
   LoginInput,
   LoginResult,
+  RefreshResult,
   RegisterUserInput,
   UserView,
 } from "./types/user.types";
@@ -72,6 +75,51 @@ export async function login(data: LoginInput): Promise<LoginResult | null> {
     token: signAccessToken(user.id, session.id),
     refreshToken: buildRefreshToken(session.id, refreshSecret),
     user: { id: user.id, email: user.email, name: user.name },
+  };
+}
+
+export async function refresh(
+  refreshToken: string | undefined,
+): Promise<RefreshResult> {
+  const parsed = refreshToken ? parseRefreshToken(refreshToken) : undefined;
+  if (!parsed) {
+    return { outcome: "invalid" };
+  }
+
+  const session = await sessionRepository.findById(parsed.sessionId);
+  const isUsable =
+    session && !session.revokedAt && session.expiresAt > new Date();
+  if (!isUsable) {
+    logger.info(
+      { sessionId: parsed.sessionId },
+      "Refresh refused: session ended",
+    );
+    return { outcome: "invalid" };
+  }
+
+  if (!refreshSecretMatches(parsed.secret, session.refreshTokenHash)) {
+    await sessionRepository.revoke(session.id);
+    logger.warn(
+      { sessionId: session.id, userId: session.userId },
+      "Refresh token reused: session revoked",
+    );
+    return { outcome: "invalid" };
+  }
+
+  const newSecret = generateRefreshSecret();
+  const rotated = await sessionRepository.rotate(
+    session.id,
+    session.refreshTokenHash,
+    hashRefreshSecret(newSecret),
+  );
+  if (!rotated) {
+    return { outcome: "invalid" };
+  }
+
+  return {
+    outcome: "refreshed",
+    token: signAccessToken(session.userId, session.id),
+    refreshToken: buildRefreshToken(session.id, newSecret),
   };
 }
 
