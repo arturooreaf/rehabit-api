@@ -12,10 +12,13 @@ export async function listPatients(owner_Id: number): Promise<Patient[]> {
   return patients;
 }
 
-export async function getPatientById(id: number): Promise<Patient | undefined> {
-  const patient = await patientData.getById(id);
+export async function getPatientById(
+  id: number,
+  ownerId: number,
+): Promise<Patient | undefined> {
+  const patient = await patientData.getById(id, ownerId);
   if (!patient) {
-    logger.debug({ patientId: id }, "Patient not found");
+    logger.debug({ patientId: id, ownerId }, "Patient not found");
     return undefined;
   }
   logger.debug({ patientId: id }, "Patient retrieved");
@@ -33,21 +36,31 @@ export async function createPatient(
 
 export async function updatePatient(
   id: number,
+  ownerId: number,
   data: UpdatePatientInput,
 ): Promise<Patient | undefined> {
-  const patient = await patientData.update(id, data);
+  const patient = await patientData.update(id, ownerId, data);
   if (!patient) {
-    logger.warn({ patientId: id }, "Update failed: patient does not exist");
+    logger.warn(
+      { patientId: id, ownerId },
+      "Update failed: patient not found for this owner",
+    );
     return undefined;
   }
   logger.info({ patientId: id, fields: Object.keys(data) }, "Patient updated");
   return patient;
 }
 
-export async function deletePatient(id: number): Promise<boolean> {
-  const deleted = await patientData.remove(id);
+export async function deletePatient(
+  id: number,
+  ownerId: number,
+): Promise<boolean> {
+  const deleted = await patientData.remove(id, ownerId);
   if (!deleted) {
-    logger.warn({ patientId: id }, "Delete failed: patient does not exist");
+    logger.warn(
+      { patientId: id, ownerId },
+      "Delete failed: patient not found for this owner",
+    );
     return false;
   }
   logger.info({ patientId: id }, "Patient deleted");

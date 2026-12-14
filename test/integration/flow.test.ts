@@ -133,9 +133,9 @@ describe("two physios", () => {
       .send({ diagnosis: "Changed by Pablo" });
     const remove = await api().delete(`/patients/${id}`).set(pablo);
 
-    expect(read.status).toBe(403);
-    expect(change.status).toBe(403);
-    expect(remove.status).toBe(403);
+    expect(read.status).toBe(404);
+    expect(change.status).toBe(404);
+    expect(remove.status).toBe(404);
     const saved = await pool.query(
       "SELECT diagnosis FROM patients WHERE id = $1",
       [id],
