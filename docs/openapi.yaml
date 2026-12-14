@@ -1,7 +1,7 @@
 openapi: 3.0.3
 
 info:
-  title: Clinica API
+  title: Rehabit API
   version: 1.0.0
   description: |
     API for managing the patients and appointments of a physiotherapy clinic's agenda.
@@ -52,7 +52,7 @@ paths:
             text/plain:
               schema:
                 type: string
-                example: Welcome to Clinica API
+                example: Welcome to Rehabit API
         "429":
           $ref: "#/components/responses/GeneralTooManyRequests"
 

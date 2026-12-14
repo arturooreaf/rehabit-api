@@ -14,7 +14,7 @@ Object.assign(process.env, {
   JWT_SECRET: randomBytes(32).toString("hex"),
   CORS_ORIGIN: "http://localhost:5173",
   RESEND_API_KEY: `re_test_${randomBytes(8).toString("hex")}`,
-  RESEND_FROM: "Clinica Test <no-reply@example.com>",
+  RESEND_FROM: "Rehabit Test <no-reply@example.com>",
 });
 
 const url = process.env.DATABASE_URL;

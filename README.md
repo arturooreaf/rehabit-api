@@ -17,7 +17,7 @@ Built with Node.js, TypeScript and Express on top of PostgreSQL, using plain SQL
 ## Highlights
 
 - **Layered architecture** (routes → controller → service → repository) with one folder per domain module and SQL confined to repositories.
-- **Per-user data isolation** enforced in the SQL itself and verified by integration tests with two users.
+- **Per-user data isolation** on every patient route (the list is filtered in SQL, single-patient routes check the owner) and verified by integration tests with two users.
 - **Tested against a real PostgreSQL** in CI, with a guard that refuses to run unless the database name ends in `_test`.
 - **Production habits:** fail-fast configuration, structured JSON logs with secret redaction, rate limiting, Docker image built on every push.
 
