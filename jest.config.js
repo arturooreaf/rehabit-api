@@ -28,7 +28,7 @@ module.exports = {
       transform,
     },
     {
-      // Slow tests: real SQL against the clinica_test database
+      // Slow tests: real SQL against the rehabit_test database
       displayName: "integration",
       testEnvironment: "node",
       roots: ["<rootDir>/test/integration"],

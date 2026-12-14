@@ -35,7 +35,7 @@ inconsistent state.
 docker ps
 ```
 
-The `clinica-db` container should appear with status `Up`.
+The `rehabit-db` container should appear with status `Up`.
 
 ```bash
 curl http://localhost:3000/

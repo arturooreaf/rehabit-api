@@ -69,11 +69,11 @@ One-time setup for the integration tests on your machine:
 
 ```bash
 docker compose up -d
-docker exec -it clinica-db sh -c 'psql -U "$POSTGRES_USER" -c "CREATE DATABASE clinica_test;"'
+docker exec -it rehabit-db sh -c 'psql -U "$POSTGRES_USER" -c "CREATE DATABASE rehabit_test;"'
 ```
 
 Then create `.env.test` with
-`DATABASE_URL=postgres://<user>:<password>@localhost:5433/clinica_test` and
+`DATABASE_URL=postgres://<user>:<password>@localhost:5433/rehabit_test` and
 apply the migrations to that database:
 
 ```bash
@@ -81,7 +81,7 @@ DATABASE_URL=<the .env.test url> npm run migrate up
 ```
 
 In CI (`.github/workflows/ci.yml`), GitHub Actions starts a PostgreSQL
-service with a `clinica_test` database, runs the migrations and then
+service with a `rehabit_test` database, runs the migrations and then
 `npm test`.
 
 ---
@@ -101,7 +101,7 @@ docker compose up -d
 docker ps
 ```
 
-`clinica-db` should appear with status `Up`.
+`rehabit-db` should appear with status `Up`.
 
 In one terminal:
 
