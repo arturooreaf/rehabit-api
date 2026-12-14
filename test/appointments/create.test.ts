@@ -5,7 +5,7 @@ jest.mock(
   "../../src/modules/appointments/infra/repositories/appointment.repository",
 );
 
-import { api, signedInAs } from "../helpers";
+import { api, DOCTOR_ID, OTHER_DOCTOR_ID, signedInAs } from "../helpers";
 import { anAppointment } from "../builders";
 import { appointments, asJson } from "./helpers";
 
@@ -37,7 +37,7 @@ describe("POST /appointments", () => {
       .set(signedInAs())
       .send({ ...validBody, id: 5, status: "paid" });
 
-    expect(appointments.create).toHaveBeenCalledWith(validBody);
+    expect(appointments.create).toHaveBeenCalledWith(validBody, DOCTOR_ID);
   });
 
   it("answers 500 without leaking the database error", async () => {
@@ -57,11 +57,38 @@ describe("POST /appointments", () => {
     expect(JSON.stringify(response.body)).not.toContain("foreign key");
   });
 
+  it("answers 404 when the patient does not exist", async () => {
+    appointments.create.mockResolvedValue(undefined);
+
+    const response = await api()
+      .post("/appointments")
+      .set(signedInAs())
+      .send({ ...validBody, patient_id: 999 });
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: "Patient not found" });
+  });
+
+  it("user B gets 404 booking an appointment for user A's patient", async () => {
+    appointments.create.mockResolvedValue(undefined);
+
+    const response = await api()
+      .post("/appointments")
+      .set(signedInAs(OTHER_DOCTOR_ID))
+      .send(validBody);
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: "Patient not found" });
+    expect(appointments.create).toHaveBeenCalledWith(
+      validBody,
+      OTHER_DOCTOR_ID,
+    );
+  });
+
   // Found while writing these tests: appointments have no validation
   // middleware yet (patients and emails do), so a bad body reaches SQL.
   it.todo("answers 400 when patient_id or date is missing");
   it.todo("answers 400 for a date that is not a valid ISO date");
-  it.todo("answers 404 when the patient does not exist, instead of 500");
 
   it("refuses a request without a token", async () => {
     const response = await api().post("/appointments").send(validBody);

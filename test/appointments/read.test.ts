@@ -5,7 +5,7 @@ jest.mock(
   "../../src/modules/appointments/infra/repositories/appointment.repository",
 );
 
-import { api, signedInAs } from "../helpers";
+import { api, DOCTOR_ID, OTHER_DOCTOR_ID, signedInAs } from "../helpers";
 import { anAppointment } from "../builders";
 import { appointments, asJson } from "./helpers";
 
@@ -18,7 +18,7 @@ describe("GET /appointments/:id", () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual(asJson(appointment));
-    expect(appointments.getById).toHaveBeenCalledWith(100);
+    expect(appointments.getById).toHaveBeenCalledWith(100, DOCTOR_ID);
   });
 
   it("answers 404 when the appointment does not exist", async () => {
@@ -28,6 +28,18 @@ describe("GET /appointments/:id", () => {
 
     expect(response.status).toBe(404);
     expect(response.body).toEqual({ error: "Appointment not found" });
+  });
+
+  it("user B gets 404 reading user A's appointment", async () => {
+    appointments.getById.mockResolvedValue(undefined);
+
+    const response = await api()
+      .get("/appointments/100")
+      .set(signedInAs(OTHER_DOCTOR_ID));
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: "Appointment not found" });
+    expect(appointments.getById).toHaveBeenCalledWith(100, OTHER_DOCTOR_ID);
   });
 
   it("answers 400 for an id that is not a number, without asking the database", async () => {

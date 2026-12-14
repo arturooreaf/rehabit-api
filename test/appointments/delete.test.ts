@@ -5,7 +5,7 @@ jest.mock(
   "../../src/modules/appointments/infra/repositories/appointment.repository",
 );
 
-import { api, signedInAs } from "../helpers";
+import { api, DOCTOR_ID, OTHER_DOCTOR_ID, signedInAs } from "../helpers";
 import { appointments } from "./helpers";
 
 describe("DELETE /appointments/:id", () => {
@@ -16,7 +16,7 @@ describe("DELETE /appointments/:id", () => {
 
     expect(response.status).toBe(204);
     expect(response.body).toEqual({});
-    expect(appointments.remove).toHaveBeenCalledWith(100);
+    expect(appointments.remove).toHaveBeenCalledWith(100, DOCTOR_ID);
   });
 
   it("answers 404 when the appointment does not exist", async () => {
@@ -26,6 +26,18 @@ describe("DELETE /appointments/:id", () => {
 
     expect(response.status).toBe(404);
     expect(response.body).toEqual({ error: "Appointment not found" });
+  });
+
+  it("user B gets 404 deleting user A's appointment", async () => {
+    appointments.remove.mockResolvedValue(false);
+
+    const response = await api()
+      .delete("/appointments/100")
+      .set(signedInAs(OTHER_DOCTOR_ID));
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: "Appointment not found" });
+    expect(appointments.remove).toHaveBeenCalledWith(100, OTHER_DOCTOR_ID);
   });
 
   it("answers 400 for an id that is not a number", async () => {

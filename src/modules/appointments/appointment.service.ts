@@ -6,18 +6,21 @@ import {
   CreateAppointment,
 } from "./types/appointment.types";
 
-export async function listAppointments(): Promise<Appointment[]> {
-  const appointments = await AppointmentData.getAll();
-  logger.debug({ count: appointments.length }, "Appointments listed");
+export async function listAppointments(
+  ownerId: number,
+): Promise<Appointment[]> {
+  const appointments = await AppointmentData.getAll(ownerId);
+  logger.debug({ ownerId, count: appointments.length }, "Appointments listed");
   return appointments;
 }
 
 export async function getAppointmentById(
   id: number,
+  ownerId: number,
 ): Promise<Appointment | undefined> {
-  const appointment = await AppointmentData.getById(id);
+  const appointment = await AppointmentData.getById(id, ownerId);
   if (!appointment) {
-    logger.debug({ appointmentId: id }, "Appointment not found");
+    logger.debug({ appointmentId: id, ownerId }, "Appointment not found");
     return undefined;
   }
   logger.debug({ appointmentId: id }, "Appointment retrieved");
@@ -26,8 +29,16 @@ export async function getAppointmentById(
 
 export async function createAppointment(
   data: CreateAppointment,
-): Promise<Appointment> {
-  const appointment = await AppointmentData.create(data);
+  ownerId: number,
+): Promise<Appointment | undefined> {
+  const appointment = await AppointmentData.create(data, ownerId);
+  if (!appointment) {
+    logger.warn(
+      { patientId: data.patient_id, ownerId },
+      "Create failed: patient not found for this owner",
+    );
+    return undefined;
+  }
   logger.info(
     { appointmentId: appointment.id, patientId: appointment.patient_id },
     "Appointment created",
@@ -37,13 +48,14 @@ export async function createAppointment(
 
 export async function updateAppointment(
   id: number,
+  ownerId: number,
   data: UpdateAppointment,
 ): Promise<Appointment | undefined> {
-  const appointment = await AppointmentData.update(id, data);
+  const appointment = await AppointmentData.update(id, ownerId, data);
   if (!appointment) {
     logger.warn(
-      { appointmentId: id },
-      "Update failed: appointment does not exist",
+      { appointmentId: id, ownerId },
+      "Update failed: appointment not found for this owner",
     );
     return undefined;
   }
@@ -54,12 +66,15 @@ export async function updateAppointment(
   return appointment;
 }
 
-export async function deleteAppointment(id: number): Promise<boolean> {
-  const deleted = await AppointmentData.remove(id);
+export async function deleteAppointment(
+  id: number,
+  ownerId: number,
+): Promise<boolean> {
+  const deleted = await AppointmentData.remove(id, ownerId);
   if (!deleted) {
     logger.warn(
-      { appointmentId: id },
-      "Delete failed: appointment does not exist",
+      { appointmentId: id, ownerId },
+      "Delete failed: appointment not found for this owner",
     );
     return false;
   }
