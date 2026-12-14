@@ -118,7 +118,7 @@ npm run dev              # http://localhost:3000, reloads on save
 
 | Variable                                              | Example                                           |
 | ----------------------------------------------------- | ------------------------------------------------- |
-| `DATABASE_URL`                                        | `postgres://user:password@localhost:5433/clinica` |
+| `DATABASE_URL`                                        | `postgres://user:password@localhost:5433/rehabit` |
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | Credentials for the database container            |
 | `JWT_SECRET`                                          | Random string, e.g. `openssl rand -base64 32`     |
 | `CORS_ORIGIN`                                         | Allowed origins, comma-separated                  |
@@ -164,7 +164,7 @@ The suite has two Jest projects:
 
 Known gaps are written as `it.todo(...)`, so `npm test` lists what is still pending.
 
-Locally, the integration tests read `DATABASE_URL` from `.env.test`, for example `postgres://user:password@localhost:5433/clinica_test` (create the database once and run `DATABASE_URL=<that url> npm run migrate up`). In CI, GitHub Actions starts a PostgreSQL service container, runs the migrations and then both projects on every push.
+Locally, the integration tests read `DATABASE_URL` from `.env.test`, for example `postgres://user:password@localhost:5433/rehabit_test` (create the database once and run `DATABASE_URL=<that url> npm run migrate up`). In CI, GitHub Actions starts a PostgreSQL service container, runs the migrations and then both projects on every push.
 
 ## Security
 
