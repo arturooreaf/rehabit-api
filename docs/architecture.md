@@ -168,40 +168,53 @@ In `app.ts`, this is the actual order:
   `router.use()` on the whole router. It protects **every** route of the
   module at once. That is why a single 401 test per router covers all its
   routes.
-- **Authorization** (_can you touch THIS patient?_) → inside each controller,
-  comparing `patient.owner_id !== ownerId`. It cannot live in a generic
-  middleware because it needs to **query the database** to know who that
-  specific patient belongs to.
+- **Authorization** (_can you touch THIS patient?_) → in the SQL of the
+  repository. Every query on owned data carries the caller's id:
+  `WHERE id = $1 AND owner_id = $2` for patients. Appointments have no
+  owner column of their own, so their queries join the appointment's
+  patient and filter by `p.owner_id`. It cannot live in a generic
+  middleware because it depends on the row, and it should not live in the
+  controller as a read followed by a write: between the two, the row can
+  change, and every new query would have to remember the check.
 
-The order of checks inside the controller is always the same, and it is
-deliberate:
+When the filter matches nothing, the repository returns `undefined` (or
+`false` for a delete) and the controller answers 404. It cannot tell, and
+does not try to tell, whether the row does not exist or belongs to someone
+else:
 
 ```
-401 (no token)  →  400 (the id is not a number)  →  404 (does not exist)  →  403 (exists but is not yours)
+401 (no token)  →  400 (the id is not a number)  →  404 (not found for you)
 ```
 
-> Note the order, 404 before 403: first you check that it exists, then whether
-> it is yours. The other way round would not work, because you could not know
-> who owns something that does not exist.
+> Answering 403 for another user's patient would confirm that the id
+> exists, which lets anyone with an account count and probe the clinic's
+> patients. A single 404 leaks nothing.
+
+Creating an appointment follows the same rule: the `INSERT ... SELECT` only
+inserts when the patient belongs to the caller, and otherwise the API
+answers `404 Patient not found`.
 
 ---
 
 ## 5. The whole CRUD, route by route
 
-| Method   | Route           | Route middlewares              | What the repository does            | Response              |
-| -------- | --------------- | ------------------------------ | ----------------------------------- | --------------------- |
-| `GET`    | `/patients`     | auth                           | `SELECT ... WHERE owner_id = $1`    | 200 + array           |
-| `GET`    | `/patients/:id` | auth                           | `SELECT ... WHERE id = $1`          | 200 / 400 / 404 / 403 |
-| `POST`   | `/patients`     | auth + `validateCreatePatient` | `INSERT ... RETURNING`              | 201 + the patient     |
-| `PATCH`  | `/patients/:id` | auth + `validateUpdatePatient` | `UPDATE ... COALESCE ... RETURNING` | 200 / 400 / 404 / 403 |
-| `DELETE` | `/patients/:id` | auth                           | `DELETE WHERE id = $1`              | 204 with no body      |
+| Method   | Route           | Route middlewares              | What the repository does                                            | Response          |
+| -------- | --------------- | ------------------------------ | ------------------------------------------------------------------- | ----------------- |
+| `GET`    | `/patients`     | auth                           | `SELECT ... WHERE owner_id = $1`                                    | 200 + array       |
+| `GET`    | `/patients/:id` | auth                           | `SELECT ... WHERE id = $1 AND owner_id = $2`                        | 200 / 400 / 404   |
+| `POST`   | `/patients`     | auth + `validateCreatePatient` | `INSERT ... RETURNING`                                              | 201 + the patient |
+| `PATCH`  | `/patients/:id` | auth + `validateUpdatePatient` | `UPDATE ... COALESCE ... WHERE id = $1 AND owner_id = $2 RETURNING` | 200 / 400 / 404   |
+| `DELETE` | `/patients/:id` | auth                           | `DELETE WHERE id = $1 AND owner_id = $2`                            | 204 / 400 / 404   |
 
 ### Two repository details you need to be able to explain
 
 **1. The list is filtered in SQL, not in JavaScript.**
 
 ```sql
-SELECT * FROM patients WHERE owner_id = $1 ORDER BY id
+SELECT id, name, age, diagnosis, owner_id
+  FROM patients
+ WHERE owner_id = $1
+ ORDER BY id
 ```
 
 You do not fetch every patient and then filter with `.filter()`. You fetch
@@ -212,10 +225,10 @@ difference between an API that responds and one that falls over.
 
 ```sql
 UPDATE patients
-   SET name = COALESCE($2, name),
-       age = COALESCE($3, age),
-       diagnosis = COALESCE($4, diagnosis)
- WHERE id = $1
+   SET name = COALESCE($3, name),
+       age = COALESCE($4, age),
+       diagnosis = COALESCE($5, diagnosis)
+ WHERE id = $1 AND owner_id = $2
 ```
 
 `COALESCE(a, b)` returns `a` if it is not `NULL`, and if it is, returns `b`.
@@ -332,11 +345,11 @@ Because the client cannot be trusted. It comes from the token, which is
 signed with a secret only the server knows. If it came from the body, anyone
 could create patients on behalf of another practitioner.
 
-**Why 403 and not 404 when the patient belongs to someone else?**
-It is a debatable decision and you need to know that: returning 403 confirms
-that the patient exists. Some APIs return 404 on purpose so as not to leak
-even that. Here 403 was chosen for clarity, assuming that the existence of an
-id is not sensitive information in this context.
+**Why 404 and not 403 when the patient belongs to someone else?**
+Because 403 confirms that the id exists. With 404 for both cases, another
+user cannot tell a missing patient from someone else's, so ids cannot be
+probed. It also keeps the check in one place, the SQL `WHERE`, instead of a
+read in the controller followed by a write that could race with it.
 
 **What happens if the database goes down?**
 `pool.query` throws, the controller's `catch` captures it, it is logged with
