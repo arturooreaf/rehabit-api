@@ -29,7 +29,7 @@ app.use(requestLogger);
 app.use(generalLimiter);
 // routes
 app.get("/", (_req, res) => {
-  res.send("Welcome to Clinica API");
+  res.send("Welcome to Rehabit API");
 });
 app.use("/patients", patientRoutes);
 app.use("/appointments", appointmentRoutes);
