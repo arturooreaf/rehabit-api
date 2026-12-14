@@ -176,6 +176,31 @@ Locally, the integration tests read `DATABASE_URL` from `.env.test`, for example
 - **CORS** restricted to the configured origins.
 - **Secrets out of the code:** `.env` is git-ignored; only `.env.example` is versioned.
 
+### How a session works
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant A as API
+    participant DB as PostgreSQL
+
+    C->>A: POST /auth/login (email, password)
+    A->>DB: create session (refresh token stored as SHA-256 hash)
+    A-->>C: access token (15 min) + refresh cookie (httpOnly, 7 days)
+
+    Note over C,A: the access token expires
+    C->>A: POST /auth/refresh (cookie)
+    A->>DB: compare hash, rotate to a new refresh token
+    A-->>C: new access token + new refresh cookie
+
+    Note over C,A: an old refresh token is presented again
+    C->>A: POST /auth/refresh (old cookie)
+    A->>DB: hash does not match: revoke the whole session
+    A-->>C: 401
+```
+
+**Trade-off:** the access token is a stateless JWT, so the auth middleware does not query the database on each request. After a logout it stays valid until it expires, at most 15 minutes. The design and the alternatives are in [ADR 0003](docs/adr/0003-revocable-sessions.md).
+
 ## Scripts
 
 | Command                 | What it does                          |
