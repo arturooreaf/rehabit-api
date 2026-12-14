@@ -19,7 +19,7 @@ docker compose up -d
 ```
 
 Starts PostgreSQL in the background (`-d`). The container is called
-`clinica-db`. Check that it is up:
+`rehabit-db`. Check that it is up:
 
 ```bash
 docker ps
@@ -140,7 +140,7 @@ order is determined by that timestamp, not by the name.
 ### Connect to the database
 
 ```bash
-docker exec -it clinica-db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+docker exec -it rehabit-db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 ```
 
 The user and the database come from `.env` through `docker-compose.yml`, so
@@ -158,7 +158,7 @@ Inside `psql`:
 ### See every database in the container
 
 ```bash
-docker exec -it clinica-db sh -c 'psql -U "$POSTGRES_USER" -l'
+docker exec -it rehabit-db sh -c 'psql -U "$POSTGRES_USER" -l'
 ```
 
 Lists every database on the Postgres server, not just the development one.
@@ -167,14 +167,14 @@ Lists every database on the Postgres server, not just the development one.
 
 | Database                             | What for                              |
 | ------------------------------------ | ------------------------------------- |
-| `clinica_dev`                        | development (`npm run dev`)           |
-| `clinica_test`                       | integration tests                     |
+| `rehabit_dev`                        | development (`npm run dev`)           |
+| `rehabit_test`                       | integration tests                     |
 | `postgres`, `template0`, `template1` | Postgres internals, do not touch them |
 
 ### Create a new database
 
 ```bash
-docker exec -it clinica-db sh -c 'psql -U "$POSTGRES_USER" -c "CREATE DATABASE database_name;"'
+docker exec -it rehabit-db sh -c 'psql -U "$POSTGRES_USER" -c "CREATE DATABASE database_name;"'
 ```
 
 ### Why the single and the double quotes
@@ -194,7 +194,7 @@ in case it has spaces, so it arrives as a single argument.
 ### The .env.test
 
 Used by the integration tests only. The only value they read from it is
-`DATABASE_URL`, pointing to `clinica_test` instead of the development
+`DATABASE_URL`, pointing to `rehabit_test` instead of the development
 database; every other variable (`JWT_SECRET`, `CORS_ORIGIN`, the Resend
 keys) is set to a fake value by `test/integration/setup-env.ts`. The
 database name **must end in `_test`**, or the integration tests refuse to
@@ -232,9 +232,9 @@ databases, one mechanism:
 
 | Environment                        | Who starts it                   | Database          | Where `DATABASE_URL` comes from                                                                   |
 | ---------------------------------- | ------------------------------- | ----------------- | ------------------------------------------------------------------------------------------------- |
-| Development (`npm run dev`)        | me, with `docker compose up -d` | `clinica_dev`     | `.env`                                                                                            |
-| Tests (`npm run test:integration`) | Jest, with `NODE_ENV=test`      | `clinica_test`    | `.env.test` locally (loaded by `test/integration/setup-env.ts`), the workflow's environment in CI |
-| Production (Render)                | Render, 24/7, I do not start it | `clinica-db-prod` | variable set by hand in the Render dashboard                                                      |
+| Development (`npm run dev`)        | me, with `docker compose up -d` | `rehabit_dev`     | `.env`                                                                                            |
+| Tests (`npm run test:integration`) | Jest, with `NODE_ENV=test`      | `rehabit_test`    | `.env.test` locally (loaded by `test/integration/setup-env.ts`), the workflow's environment in CI |
+| Production (Render)                | Render, 24/7, I do not start it | `rehabit-db-prod` | variable set by hand in the Render dashboard                                                      |
 
 None of the three knows the other two exist. The code is identical in all
 three places; the only thing that changes is where that variable comes from.
@@ -412,6 +412,6 @@ supports.
 | A change in `.env` has no effect                          | the variables are read on startup                       | restart `npm run dev` by hand                         |
 | ESLint flags nothing in the editor                        | the ESLint server is stuck                              | command palette: `ESLint: Restart ESLint Server`      |
 | `command not found: eslint`                               | missing script prefix                                   | use `npm run lint`, not `eslint`                      |
-| `Refusing to run integration tests ...`                   | `DATABASE_URL` in `.env.test` is not a `_test` database | point it at `clinica_test`                            |
+| `Refusing to run integration tests ...`                   | `DATABASE_URL` in `.env.test` is not a `_test` database | point it at `rehabit_test`                            |
 | `Integration tests need DATABASE_URL ...`                 | no `.env.test` (or no `DATABASE_URL` in it)             | create `.env.test` with the test database URL         |
 | Integration tests fail with `relation ... does not exist` | the test database has no tables                         | `DATABASE_URL=<the .env.test url> npm run migrate up` |
