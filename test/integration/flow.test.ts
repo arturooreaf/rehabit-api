@@ -144,6 +144,63 @@ describe("two physios", () => {
     await expect(countRows("patients")).resolves.toBe(1);
   });
 
+  it("one cannot list, read, change or delete the other's appointments", async () => {
+    const laura = await registerAndLogin("laura.fisio@example.com");
+    const pablo = await registerAndLogin("pablo.fisio@example.com");
+    const marta = await api()
+      .post("/patients")
+      .set(laura)
+      .send({ name: "Marta", age: 42 })
+      .expect(201);
+    const booked = await api()
+      .post("/appointments")
+      .set(laura)
+      .send({
+        patient_id: marta.body.id,
+        date: "2026-12-01T09:30:00.000Z",
+        reason: "First session",
+      })
+      .expect(201);
+    const id = booked.body.id;
+
+    const list = await api().get("/appointments").set(pablo).expect(200);
+    const read = await api().get(`/appointments/${id}`).set(pablo);
+    const change = await api()
+      .patch(`/appointments/${id}`)
+      .set(pablo)
+      .send({ reason: "Changed by Pablo" });
+    const remove = await api().delete(`/appointments/${id}`).set(pablo);
+
+    expect(list.body).toEqual([]);
+    expect(read.status).toBe(404);
+    expect(change.status).toBe(404);
+    expect(remove.status).toBe(404);
+    const saved = await pool.query(
+      "SELECT reason FROM appointments WHERE id = $1",
+      [id],
+    );
+    expect(saved.rows[0].reason).toBe("First session");
+  });
+
+  it("one cannot book an appointment for the other's patient", async () => {
+    const laura = await registerAndLogin("laura.fisio@example.com");
+    const pablo = await registerAndLogin("pablo.fisio@example.com");
+    const marta = await api()
+      .post("/patients")
+      .set(laura)
+      .send({ name: "Marta", age: 42 })
+      .expect(201);
+
+    const response = await api()
+      .post("/appointments")
+      .set(pablo)
+      .send({ patient_id: marta.body.id, date: "2026-12-01T09:30:00.000Z" });
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: "Patient not found" });
+    await expect(countRows("appointments")).resolves.toBe(0);
+  });
+
   it("the same email cannot register twice", async () => {
     await registerAndLogin("laura.fisio@example.com");
 
