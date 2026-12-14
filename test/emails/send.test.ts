@@ -51,7 +51,7 @@ describe("POST /emails", () => {
     await api().post("/emails").set(signedInAs()).send(anEmail);
 
     expect(send).toHaveBeenCalledWith({
-      from: "Clinica Test <no-reply@example.com>",
+      from: "Rehabit Test <no-reply@example.com>",
       ...anEmail,
     });
   });
@@ -65,7 +65,7 @@ describe("POST /emails", () => {
       .send({ ...anEmail, from: "ceo@bank.example" });
 
     expect(send.mock.calls[0]![0].from).toBe(
-      "Clinica Test <no-reply@example.com>",
+      "Rehabit Test <no-reply@example.com>",
     );
   });
 

@@ -11,7 +11,7 @@ describe("GET /", () => {
     const response = await api().get("/");
 
     expect(response.status).toBe(200);
-    expect(response.text).toBe("Welcome to Clinica API");
+    expect(response.text).toBe("Welcome to Rehabit API");
   });
 });
 
