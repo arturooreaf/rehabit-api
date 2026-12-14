@@ -1,4 +1,4 @@
-# Clinica API — Usage and testing guide
+# Rehabit API — Usage and testing guide
 
 Documentation of the API endpoints, with request and response examples to
 check that they work by hand.
@@ -41,7 +41,7 @@ The `clinica-db` container should appear with status `Up`.
 curl http://localhost:3000/
 ```
 
-Expected response: `Welcome to Clinica API`
+Expected response: `Welcome to Rehabit API`
 
 ---
 
