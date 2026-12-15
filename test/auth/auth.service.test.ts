@@ -1,6 +1,7 @@
 jest.mock("../../src/modules/auth/infra/repositories/user.repository");
 jest.mock("../../src/modules/auth/infra/repositories/session.repository");
 
+import bcrypt from "bcrypt";
 import * as authService from "../../src/modules/auth/auth.service";
 import { logger } from "../../src/common/logger";
 import { aUser } from "../builders";
@@ -10,6 +11,7 @@ import {
   givenUsers,
   PASSWORD,
   SESSION_ID,
+  sessions,
   users,
 } from "./helpers";
 
@@ -77,7 +79,7 @@ describe("authService.register when another request registers the email first", 
 });
 
 describe("authService.login", () => {
-  it("answers invalid_credentials for an unknown email without checking any password", async () => {
+  it("answers invalid_credentials for an unknown email", async () => {
     givenUsers();
 
     const result = await authService.login({
@@ -86,6 +88,37 @@ describe("authService.login", () => {
     });
 
     expect(result).toEqual({ outcome: "invalid_credentials" });
+    expect(sessions.create).not.toHaveBeenCalled();
+  });
+
+  describe("for an unknown email", () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    it("still runs a full-cost bcrypt compare for an unknown email, so timing does not reveal it", async () => {
+      givenUsers();
+      const compare = jest.spyOn(bcrypt, "compare");
+
+      await authService.login({
+        email: "nobody@example.com",
+        password: PASSWORD,
+      });
+
+      expect(compare).toHaveBeenCalledTimes(1);
+      const [password, hash] = compare.mock.calls[0] ?? [];
+      expect(password).toBe(PASSWORD);
+      // Same cost as the hashes register stores ($2b$10$...).
+      expect(bcrypt.getRounds(hash ?? "")).toBe(10);
+    });
+
+    it("compares against the same dummy hash for every unknown email", async () => {
+      givenUsers();
+      const compare = jest.spyOn(bcrypt, "compare");
+
+      await authService.login({ email: "one@example.com", password: "a" });
+      await authService.login({ email: "two@example.com", password: "b" });
+
+      expect(compare.mock.calls[0]?.[1]).toBe(compare.mock.calls[1]?.[1]);
+    });
   });
 
   it("answers invalid_credentials for a wrong password", async () => {

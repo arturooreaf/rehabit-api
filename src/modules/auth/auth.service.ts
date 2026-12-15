@@ -65,8 +65,15 @@ export async function register(
 }
 
 export async function login(input: LoginInput): Promise<LoginResult> {
+  // Hash of a random string nobody kept, with the same cost as register.
+  // Without it an unknown email answers ~100 ms faster than a wrong
+  // password, and the response time would reveal which emails have accounts.
+  const dummyPasswordHash =
+    "$2b$10$.xNntGLY0UUprZCI9lt4v.bth010Tk05RJSJvxpx8cyh5hvG4FqhO";
+
   const user = await userRepository.findByEmail(input.email);
   if (!user) {
+    await bcrypt.compare(input.password, dummyPasswordHash);
     logger.warn("Login failed: email does not exist");
     return { outcome: "invalid_credentials" };
   }
