@@ -12,6 +12,6 @@ router.post(
   "/",
   validate({ body: sendEmailSchema }),
   emailController.sendEmail,
-); // POST /emails
+);
 
 export default router;
