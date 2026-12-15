@@ -28,6 +28,22 @@ describe("the trace id", () => {
 
     expect(first.headers["x-trace-id"]).not.toBe(second.headers["x-trace-id"]);
   });
+
+  it("comes back on a body the JSON parser rejects", async () => {
+    const response = await api()
+      .post("/auth/login")
+      .set("Content-Type", "application/json")
+      .send("{not json");
+
+    expect(response.status).toBe(400);
+    expect(response.headers["x-trace-id"]).toMatch(UUID);
+  });
+
+  it("comes back on the documentation", async () => {
+    const response = await api().get("/docs/");
+
+    expect(response.headers["x-trace-id"]).toMatch(UUID);
+  });
 });
 
 describe("an unknown route", () => {

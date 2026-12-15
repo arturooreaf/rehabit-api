@@ -20,13 +20,17 @@ const app = express();
 // would let a client choose its own IP.
 app.set("trust proxy", env.TRUST_PROXY);
 
-app.use(corsMiddleware);
-app.use(express.json());
-app.use(cookieParser());
+// First, so every request gets a trace id: also the ones rejected by the
+// JSON parser and the ones for /docs.
+app.use(requestLogger);
+
 const openapiPath = path.join(__dirname, "../docs/openapi.yaml");
 const openapiDocument = YAML.parse(readFileSync(openapiPath, "utf8"));
 app.use("/docs", swaggerUi.serve, swaggerUi.setup(openapiDocument));
-app.use(requestLogger);
+
+app.use(corsMiddleware);
+app.use(express.json());
+app.use(cookieParser());
 app.use(generalLimiter);
 app.get("/", (_req, res) => {
   res.send("Welcome to Rehabit API");
