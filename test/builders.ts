@@ -14,8 +14,7 @@ export function aUser(overrides: Partial<User> = {}): User {
     id: DOCTOR_ID,
     email: "laura.fisio@example.com",
     // bcrypt hash of a password nobody uses; tests that log in build their own
-    password_hash:
-      "$2b$10$abcdefghijklmnopqrstuuWm8h1M1n0u0m7m1u1Qe8z5Y0a6x3b2",
+    passwordHash: "$2b$10$abcdefghijklmnopqrstuuWm8h1M1n0u0m7m1u1Qe8z5Y0a6x3b2",
     name: "Laura Gómez",
     ...overrides,
   };

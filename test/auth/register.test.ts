@@ -41,6 +41,7 @@ describe("POST /auth/register", () => {
     const response = await api().post("/auth/register").send(newPhysio);
 
     expect(response.body).not.toHaveProperty("password");
+    expect(response.body).not.toHaveProperty("passwordHash");
     expect(response.body).not.toHaveProperty("password_hash");
     expect(JSON.stringify(response.body)).not.toContain(PASSWORD);
   });
@@ -52,9 +53,9 @@ describe("POST /auth/register", () => {
     await api().post("/auth/register").send(newPhysio);
 
     const saved = users.create.mock.calls[0]![0];
-    expect(saved.password_hash).not.toBe(PASSWORD);
-    expect(saved.password_hash).toMatch(/^\$2[aby]\$10\$/);
-    await expect(bcrypt.compare(PASSWORD, saved.password_hash)).resolves.toBe(
+    expect(saved.passwordHash).not.toBe(PASSWORD);
+    expect(saved.passwordHash).toMatch(/^\$2[aby]\$10\$/);
+    await expect(bcrypt.compare(PASSWORD, saved.passwordHash)).resolves.toBe(
       true,
     );
   });
@@ -69,7 +70,7 @@ describe("POST /auth/register", () => {
       .send({ ...newPhysio, email: "other@example.com" });
 
     const [first, second] = users.create.mock.calls.map(
-      ([data]) => data.password_hash,
+      ([newUser]) => newUser.passwordHash,
     );
     expect(first).not.toBe(second);
   });
@@ -140,7 +141,7 @@ describe("POST /auth/register", () => {
       .send({ ...newPhysio, password });
 
     const saved = users.create.mock.calls[0]![0];
-    await expect(bcrypt.compare(password, saved.password_hash)).resolves.toBe(
+    await expect(bcrypt.compare(password, saved.passwordHash)).resolves.toBe(
       true,
     );
   });
