@@ -80,7 +80,10 @@ describe("POST /auth/register", () => {
     const response = await api().post("/auth/register").send(newPhysio);
 
     expect(response.status).toBe(409);
-    expect(response.body).toEqual({ error: "Email is already registered" });
+    expect(response.body).toEqual({
+      code: "email_taken",
+      message: "Email is already registered",
+    });
     expect(users.create).not.toHaveBeenCalled();
   });
 
@@ -90,7 +93,10 @@ describe("POST /auth/register", () => {
     const response = await api().post("/auth/register").send(newPhysio);
 
     expect(response.status).toBe(500);
-    expect(response.body).toEqual({ error: "Error registering user" });
+    expect(response.body).toEqual({
+      code: "internal_error",
+      message: "Internal server error",
+    });
   });
 
   it("stores the email trimmed and lowercased, and the name trimmed", async () => {

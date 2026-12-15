@@ -43,7 +43,10 @@ describe("POST /auth/refresh", () => {
     const response = await api().post("/auth/refresh");
 
     expect(response.status).toBe(401);
-    expect(response.body).toEqual({ error: "Session expired" });
+    expect(response.body).toEqual({
+      code: "session_expired",
+      message: "Session expired",
+    });
     expect(sessions.findById).not.toHaveBeenCalled();
   });
 

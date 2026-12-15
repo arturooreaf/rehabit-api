@@ -155,7 +155,10 @@ describe("POST /auth/login", () => {
 
     expect(wrongPassword.status).toBe(unknownEmail.status);
     expect(wrongPassword.body).toEqual(unknownEmail.body);
-    expect(wrongPassword.body).toEqual({ error: "Invalid credentials" });
+    expect(wrongPassword.body).toEqual({
+      code: "invalid_credentials",
+      message: "Invalid credentials",
+    });
   });
 
   it("answers 500 without leaking the database error", async () => {
@@ -168,7 +171,10 @@ describe("POST /auth/login", () => {
       .send({ email, password: PASSWORD });
 
     expect(response.status).toBe(500);
-    expect(response.body).toEqual({ error: "Error logging in" });
+    expect(response.body).toEqual({
+      code: "internal_error",
+      message: "Internal server error",
+    });
   });
 
   it("finds the user whatever the case and spaces of the email", async () => {

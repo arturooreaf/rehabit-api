@@ -21,11 +21,17 @@ export interface UserView {
   name: string;
 }
 export type LoginInput = z.infer<typeof loginSchema>;
-export interface LoginResult {
-  token: string;
-  refreshToken: string;
-  user: UserView;
-}
+export type RegisterResult =
+  { outcome: "registered"; user: UserView } | { outcome: "email_taken" };
+
+export type LoginResult =
+  | {
+      outcome: "logged_in";
+      token: string;
+      refreshToken: string;
+      user: UserView;
+    }
+  | { outcome: "invalid_credentials" };
 
 export type RefreshResult =
   | { outcome: "refreshed"; token: string; refreshToken: string }
