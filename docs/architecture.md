@@ -212,11 +212,14 @@ Every route that takes input mounts `validate()` from
 `common/middlewares/validate.middleware.ts` with the zod schemas of its
 module (`<module>.schemas.ts`). The middleware:
 
-- parses `req.params` and `req.body`, and on success **replaces them with the
-  parsed values**: strings trimmed, emails lowercased, ids turned into
-  numbers, unknown fields dropped. Controllers never see raw input.
+- parses `req.params`, `req.body` and `req.query` (each only when the route
+  gives a schema for it), and on success **replaces them with the parsed
+  values**: strings trimmed, emails lowercased, ids turned into numbers,
+  unknown fields dropped. Controllers never see raw input. Express 5 makes
+  `req.query` a getter with no setter, so the parsed query is set as an own
+  property of the request instead of assigned. No route reads a query today.
 - on failure answers `400 { "error": "Invalid input", "details": [{ "path",
-"message" }] }` with every issue of params and body together. The rejected
+"message" }] }` with every issue of params, body and query together. The rejected
   value is never echoed back, so a password cannot end up in a response.
 - types its handler with the schemas' output, so a route does not compile if
   its controller expects something the schemas do not produce. The input
