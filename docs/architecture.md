@@ -15,11 +15,11 @@ often makes people assume otherwise.
 What you have is a **layered architecture**, with an `infra/` folder that
 nods to the hexagonal idea. They are not the same:
 
-|                                              | Layered architecture (this project)                                                                        | Hexagonal (ports and adapters)                                                                        |
-| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| How the service calls the repository         | `import * as patientData from "./infra/repositories/patient.repository"` — imports **the concrete module** | The service depends on an **interface** (`PatientRepository`), and someone injects the implementation |
-| If tomorrow you swap Postgres for MongoDB    | you touch the service, because it points straight at the file                                              | you do not touch the service: you write another adapter that fulfils the same interface               |
-| Can the service be tested without a database | only by replacing the whole module with `jest.mock` (which is what the unit tests do)                      | yes, you pass it a fake repository                                                                    |
+|                                              | Layered architecture (this project)                                                                              | Hexagonal (ports and adapters)                                                                        |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| How the service calls the repository         | `import * as patientRepository from "./infra/repositories/patient.repository"` — imports **the concrete module** | The service depends on an **interface** (`PatientRepository`), and someone injects the implementation |
+| If tomorrow you swap Postgres for MongoDB    | you touch the service, because it points straight at the file                                                    | you do not touch the service: you write another adapter that fulfils the same interface               |
+| Can the service be tested without a database | only by replacing the whole module with `jest.mock` (which is what the unit tests do)                            | yes, you pass it a fake repository                                                                    |
 
 **Is this approach wrong?** No. For an API of this size, hexagonal would be
 over-engineering: you would add interfaces and a dependency injection layer to
@@ -74,20 +74,16 @@ when compiling. Their value is that **they are the contract between layers**:
 
 ```ts
 export interface Patient {
-  // what COMES OUT of the database
+  // what the repository returns
   id: number;
   name: string;
   age: number;
-  diagnosis?: string;
-  owner_id: number; // snake_case: comes straight from the SQL
+  diagnosis: string | null;
+  ownerId: number;
 }
 
-export interface CreatePatientInput {
-  // what GOES IN to create one
-  name: string;
-  age: number;
-  diagnosis?: string;
-} // note: no id and no owner_id
+// what GOES IN to create one: no id and no ownerId
+export type CreatePatientInput = z.infer<typeof createPatientSchema>;
 ```
 
 Three different types for the same concept, and that is deliberate:
@@ -95,19 +91,22 @@ Three different types for the same concept, and that is deliberate:
 - `Patient` — what already exists in the database. It has an `id` because the
   database generated it.
 - `CreatePatientInput` — what the client sends to create one. It does **not**
-  have an `id` (it does not exist yet) or an `owner_id` (the server sets it
+  have an `id` (it does not exist yet) or an `ownerId` (the server sets it
   from the token, not the client: if it came from the body, anyone could
   create patients on behalf of another practitioner).
 - `UpdatePatientInput` — every field optional, because a `PATCH` is a partial
   update.
 
-They are used by the **service** and the **repository**. The controller works
-with what it takes from `req.body`, which arrives untyped.
+The input types are `z.infer` of the zod schemas, so the controller receives
+exactly what `validate()` parsed.
 
 > **The naming boundary is in the repository.** Inside the SQL string it is
-> `owner_id` (column name, snake_case). Outside, in TypeScript variables, it
-> is `ownerId` (camelCase). The repository is the translator between the two
-> worlds.
+> `owner_id` (column name, snake_case). Everywhere else, the JSON of the API
+> included, it is `ownerId` (camelCase). Each repository lists its columns
+> explicitly (never `SELECT *`), types the raw result as a snake_case `Row`
+> interface and turns it into the domain type with a mapper (`toPatient`,
+> `toAppointment`, `toUser`, `toSession`). A column added to the table
+> reaches the API only when someone adds it to the mapper on purpose.
 
 ---
 
@@ -136,12 +135,12 @@ sequenceDiagram
     R->>V: middleware of the POST route
     V->>V: zod parses the body (types, lengths, trim, unknown fields dropped)
     V->>Ctrl: req.body = parsed body and next()
-    Ctrl->>Ctrl: ownerId = req.user.userId
+    Ctrl->>Ctrl: ownerId = requireUserId(req)
     Ctrl->>S: createPatient(req.body, ownerId)
-    S->>Repo: create(data, ownerId)
+    S->>Repo: create(input, ownerId)
     Repo->>DB: INSERT ... RETURNING ...
     DB->>Repo: the created row
-    Repo->>S: Patient
+    Repo->>S: toPatient(row)
     S->>S: logger.info("Patient created")
     S->>Ctrl: Patient
     Ctrl->>C: 201 + patient JSON
@@ -162,7 +161,7 @@ In `app.ts`, this is the actual order:
 7. `routeNotFound` — after every router, so it only answers what none of
    them matched: `404 route_not_found` as JSON instead of Express's HTML
    page.
-8. `errorHandle` — last, because an error handler is only reached if
+8. `errorHandler` — last, because an error handler is only reached if
    something blows up before it (see [Errors](#errors)).
 
 ### Where authorization lives, and why in two places
@@ -170,7 +169,10 @@ In `app.ts`, this is the actual order:
 - **Authentication** (_who are you?_) → `authMiddleware`, mounted with
   `router.use()` on the whole router. It protects **every** route of the
   module at once. That is why a single 401 test per router covers all its
-  routes.
+  routes. Behind it, controllers read the caller with `requireUserId(req)`
+  instead of checking `req.user` again: if a route ever forgets the
+  middleware, that call throws and the request ends in a 500, never in a
+  query run without an owner.
 - **Authorization** (_can you touch THIS patient?_) → in the SQL of the
   repository. Every query on owned data carries the caller's id:
   `WHERE id = $1 AND owner_id = $2` for patients. Appointments have no
@@ -201,13 +203,13 @@ answers `404 patient_not_found`.
 
 ## 5. The whole CRUD, route by route
 
-| Method   | Route           | Route middlewares                              | What the repository does                                            | Response          |
-| -------- | --------------- | ---------------------------------------------- | ------------------------------------------------------------------- | ----------------- |
-| `GET`    | `/patients`     | auth                                           | `SELECT ... WHERE owner_id = $1`                                    | 200 + array       |
-| `GET`    | `/patients/:id` | auth + `validate(params)`                      | `SELECT ... WHERE id = $1 AND owner_id = $2`                        | 200 / 400 / 404   |
-| `POST`   | `/patients`     | auth + `validate(createPatientSchema)`         | `INSERT ... RETURNING`                                              | 201 + the patient |
-| `PATCH`  | `/patients/:id` | auth + `validate(params, updatePatientSchema)` | `UPDATE ... COALESCE ... WHERE id = $1 AND owner_id = $2 RETURNING` | 200 / 400 / 404   |
-| `DELETE` | `/patients/:id` | auth + `validate(params)`                      | `DELETE WHERE id = $1 AND owner_id = $2`                            | 204 / 400 / 404   |
+| Method   | Route           | Route middlewares                              | What the repository does                                                 | Response          |
+| -------- | --------------- | ---------------------------------------------- | ------------------------------------------------------------------------ | ----------------- |
+| `GET`    | `/patients`     | auth                                           | `SELECT ... WHERE owner_id = $1`                                         | 200 + array       |
+| `GET`    | `/patients/:id` | auth + `validate(params)`                      | `SELECT ... WHERE id = $1 AND owner_id = $2`                             | 200 / 400 / 404   |
+| `POST`   | `/patients`     | auth + `validate(createPatientSchema)`         | `INSERT ... RETURNING`                                                   | 201 + the patient |
+| `PATCH`  | `/patients/:id` | auth + `validate(params, updatePatientSchema)` | `UPDATE ... SET <sent fields> WHERE id = $1 AND owner_id = $2 RETURNING` | 200 / 400 / 404   |
+| `DELETE` | `/patients/:id` | auth + `validate(params)`                      | `DELETE WHERE id = $1 AND owner_id = $2`                                 | 204 / 400 / 404   |
 
 ### Input validation
 
@@ -262,7 +264,7 @@ res.status(200).json(result.patient);
 The compiler only lets the controller read `result.patient` after the
 `not_found` case is handled. Services throw only for failures nobody
 expects (the database is down, a bug), and controllers have **no
-`try/catch`**: Express 5 sends a rejected promise to `errorHandle`, which
+`try/catch`**: Express 5 sends a rejected promise to `errorHandler`, which
 
 - passes the error on to Express when the response has already started
   (`res.headersSent`), because only Express can close it cleanly;
@@ -299,26 +301,27 @@ You do not fetch every patient and then filter with `.filter()`. You fetch
 only yours. With 10 rows it makes no difference; with 100,000 it is the
 difference between an API that responds and one that falls over.
 
-**2. The partial `PATCH` is solved with `COALESCE`.**
+**2. The partial `PATCH` only writes the fields that were sent.**
 
 ```sql
 UPDATE patients
-   SET name = COALESCE($3, name),
-       age = COALESCE($4, age),
-       diagnosis = COALESCE($5, diagnosis)
+   SET age = $3, diagnosis = $4   -- built from the keys of the body
  WHERE id = $1 AND owner_id = $2
+RETURNING id, name, age, diagnosis, owner_id
 ```
 
-`COALESCE(a, b)` returns `a` if it is not `NULL`, and if it is, returns `b`.
-Since the repository sends `data.name ?? null`, a field that is missing
-arrives as `NULL` and the column **keeps the value it already had**. A single
-`UPDATE` works for any combination of fields.
+`buildSetClause()` in `database/set-clause.ts` walks a fixed map of field to
+column written in the repository (`{ name: "name", age: "age", diagnosis:
+"diagnosis" }`) and adds `column = $n` only for the fields the parsed body
+has. Column names cannot be bound parameters, so only names from that map
+ever reach the SQL text; every value is still a `$n` parameter.
 
-> **Watch out, this affects you right now:** the `RETURNING` of `update`
-> returns `id, name, age, diagnosis` — **without `owner_id`**, unlike
-> `create`, which does return it. So the response of a successful `PATCH`
-> does not include `owner_id`. If you write a test that checks `owner_id` in
-> the PATCH response, it will fail, and not because of the test.
+A missing field keeps its value and a field sent as `null` is set to `NULL`,
+which is how a client clears a diagnosis or a reason. The older
+`SET diagnosis = COALESCE($5, diagnosis)` could not tell "not sent" from
+"set to null", so nothing could ever be cleared. The `RETURNING` lists the
+same columns as every `SELECT`, so the `PATCH` answers the whole patient,
+`ownerId` included.
 
 ---
 
@@ -356,8 +359,8 @@ someone kept a copy.
 Two security decisions live in there:
 
 - **The password never leaves.** The repository returns the full `User` with
-  `password_hash`, but the service builds a `UserView` (`id`, `email`,
-  `name`) and that is what reaches the controller. The `UserView` type
+  `passwordHash`, but the service turns it into a `UserView` (`id`, `email`,
+  `name`) with `toUserView()` and that is what reaches the controller. The `UserView` type
   **exists precisely to make it impossible** to leak the hash by accident.
 - **The same error for an unknown email and a wrong password.** Both cases
   return `401 invalid_credentials`. If you said "that email does not
@@ -403,12 +406,9 @@ such.
    there is no dependency inversion). Practical consequence: the service can
    only be unit-tested without a real database by replacing the repository
    module with `jest.mock`, not by passing it a fake.
-2. **`patient.service.ts` uses `owner_Id`** (with a capital I) in
-   `listPatients`. Neither snake_case nor camelCase: a leftover from a
-   half-finished rename.
-3. **`X-Powered-By` is still enabled** — `app.disable("x-powered-by")` is
+2. **`X-Powered-By` is still enabled** — `app.disable("x-powered-by")` is
    missing.
-4. **`/docs` is public in production.** A conscious decision for a portfolio
+3. **`/docs` is public in production.** A conscious decision for a portfolio
    project; in a real healthcare API it would sit behind authentication.
 
 ---
@@ -426,7 +426,7 @@ that changing a query does not force you to touch business logic. It is also
 what makes it possible (in the future) to switch database engines by touching
 a single layer.
 
-**Why does `owner_id` not come in the body?**
+**Why does `ownerId` not come in the body?**
 Because the client cannot be trusted. It comes from the token, which is
 signed with a secret only the server knows. If it came from the body, anyone
 could create patients on behalf of another practitioner.
@@ -439,7 +439,7 @@ read in the controller followed by a write that could race with it.
 
 **What happens if the database goes down?**
 `pool.query` throws, the rejected promise travels from the repository through
-the service and the controller to `errorHandle`, which logs it with
+the service and the controller to `errorHandler`, which logs it with
 `logger.error` and its trace id and answers `500 internal_error` — with no
 internal details, which is correct: the details go to the log, not to the
 client.
