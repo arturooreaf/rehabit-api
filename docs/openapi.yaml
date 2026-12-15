@@ -403,10 +403,12 @@ paths:
       summary: Create an appointment
       description: |
         The patient must belong to the caller; otherwise the answer is 404,
-        the same as for a patient that does not exist.
+        the same as for a patient that does not exist. A missing
+        `patient_id` matches no patient, so it answers 404 too.
 
-        The body is not validated by the API yet: a missing field is
-        rejected by the database and answered with a 500.
+        The body is not validated by the API yet: a missing `date` or a
+        value of the wrong type is rejected by the database and answered
+        with a 500.
       requestBody:
         required: true
         content:

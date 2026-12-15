@@ -64,6 +64,21 @@ describe("appointmentRepository.create", () => {
     await expect(countRows("appointments")).resolves.toBe(0);
   });
 
+  it("returns undefined and saves nothing without a patient_id", async () => {
+    const { laura } = await twoPhysiosAndLaurasPatient();
+
+    const created = await appointmentRepository.create(
+      {
+        patient_id: undefined as unknown as number,
+        date: new Date("2026-12-01T09:30:00.000Z"),
+      },
+      laura.id,
+    );
+
+    expect(created).toBeUndefined();
+    await expect(countRows("appointments")).resolves.toBe(0);
+  });
+
   it("rejects an appointment without a date (NOT NULL)", async () => {
     const { laura, marta } = await twoPhysiosAndLaurasPatient();
 
