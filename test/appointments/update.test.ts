@@ -95,7 +95,7 @@ describe("PATCH /appointments/:id", () => {
 
   it.each([
     ["an empty body", {}],
-    ["only fields it does not know", { patient_id: 11, status: "paid" }],
+    ["only fields it does not know", { patientId: 11, status: "paid" }],
   ])(
     "answers 400 for %s, as there is nothing to update",
     async (_case, body) => {

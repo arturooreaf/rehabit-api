@@ -4,8 +4,8 @@ import { sendError } from "../../common/http/errors";
 import { requireUserId } from "../../common/middlewares/auth.middleware";
 import type { IdParams } from "../../common/id.schema";
 import type {
-  CreateAppointment,
-  UpdateAppointment,
+  CreateAppointmentInput,
+  UpdateAppointmentInput,
 } from "./types/appointment.types";
 
 export async function getAppointments(req: Request, res: Response) {
@@ -35,7 +35,7 @@ export async function getAppointmentById(
 }
 
 export async function createAppointment(
-  req: Request<unknown, unknown, CreateAppointment>,
+  req: Request<unknown, unknown, CreateAppointmentInput>,
   res: Response,
 ) {
   const ownerId = requireUserId(req);
@@ -48,7 +48,7 @@ export async function createAppointment(
 }
 
 export async function updateAppointment(
-  req: Request<IdParams, unknown, UpdateAppointment>,
+  req: Request<IdParams, unknown, UpdateAppointmentInput>,
   res: Response,
 ) {
   const ownerId = requireUserId(req);

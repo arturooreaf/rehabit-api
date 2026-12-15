@@ -37,7 +37,7 @@ export function anAppointment(
 ): Appointment {
   return {
     id: 100,
-    patient_id: 10,
+    patientId: 10,
     date: new Date("2026-12-01T09:30:00.000Z"),
     reason: "First physiotherapy session",
     ...overrides,

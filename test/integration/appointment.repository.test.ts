@@ -26,7 +26,7 @@ describe("appointmentRepository.create", () => {
 
     const created = await appointmentRepository.create(
       {
-        patient_id: marta.id,
+        patientId: marta.id,
         date: "2026-12-01T09:30:00.000Z",
         reason: "First session",
       },
@@ -34,7 +34,7 @@ describe("appointmentRepository.create", () => {
     );
 
     expect(created).toMatchObject({
-      patient_id: marta.id,
+      patientId: marta.id,
       reason: "First session",
     });
     expect(created?.date).toBeInstanceOf(Date);
@@ -44,7 +44,7 @@ describe("appointmentRepository.create", () => {
     const { laura } = await twoPhysiosAndLaurasPatient();
 
     const created = await appointmentRepository.create(
-      { patient_id: 12345, date: "2026-12-01T09:30:00.000Z" },
+      { patientId: 12345, date: "2026-12-01T09:30:00.000Z" },
       laura.id,
     );
 
@@ -56,7 +56,7 @@ describe("appointmentRepository.create", () => {
     const { pablo, marta } = await twoPhysiosAndLaurasPatient();
 
     const created = await appointmentRepository.create(
-      { patient_id: marta.id, date: "2026-12-01T09:30:00.000Z" },
+      { patientId: marta.id, date: "2026-12-01T09:30:00.000Z" },
       pablo.id,
     );
 
@@ -64,12 +64,12 @@ describe("appointmentRepository.create", () => {
     await expect(countRows("appointments")).resolves.toBe(0);
   });
 
-  it("returns undefined and saves nothing without a patient_id", async () => {
+  it("returns undefined and saves nothing without a patientId", async () => {
     const { laura } = await twoPhysiosAndLaurasPatient();
 
     const created = await appointmentRepository.create(
       {
-        patient_id: undefined as unknown as number,
+        patientId: undefined as unknown as number,
         date: "2026-12-01T09:30:00.000Z",
       },
       laura.id,
@@ -84,7 +84,7 @@ describe("appointmentRepository.create", () => {
 
     const code = await pgErrorCode(
       appointmentRepository.create(
-        { patient_id: marta.id, date: undefined as unknown as string },
+        { patientId: marta.id, date: undefined as unknown as string },
         laura.id,
       ),
     );
@@ -124,7 +124,7 @@ describe("appointmentRepository.getAll and getById", () => {
       appointmentRepository.getById(appointment.id, laura.id),
     ).resolves.toEqual({
       id: appointment.id,
-      patient_id: marta.id,
+      patientId: marta.id,
       date: appointment.date,
       reason: appointment.reason,
     });
@@ -156,6 +156,18 @@ describe("appointmentRepository.update", () => {
 
     expect(updated?.reason).toBe("Follow-up");
     expect(updated?.date).toEqual(appointment.date);
+  });
+
+  it("returns the appointment unchanged when it receives no changes", async () => {
+    const { laura, marta } = await twoPhysiosAndLaurasPatient();
+    const appointment = await insertAppointment(marta.id);
+
+    await expect(
+      appointmentRepository.update(appointment.id, laura.id, {}),
+    ).resolves.toMatchObject({
+      id: appointment.id,
+      reason: appointment.reason,
+    });
   });
 
   it("returns undefined for an id that does not exist", async () => {

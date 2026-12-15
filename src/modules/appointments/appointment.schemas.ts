@@ -10,7 +10,7 @@ const dateSchema = z.iso
 const reasonSchema = z.string().trim().min(1).max(255);
 
 export const createAppointmentSchema = z.object({
-  patient_id: databaseIdSchema,
+  patientId: databaseIdSchema,
   date: dateSchema,
   reason: reasonSchema.optional(),
 });
