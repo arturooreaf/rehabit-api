@@ -127,11 +127,11 @@ sequenceDiagram
     participant DB as PostgreSQL
 
     C->>M: POST /patients + Bearer token + body
-    M->>M: cors, express.json(), traceId, rateLimit
+    M->>M: traceId, helmet, cors, express.json(), rateLimit
     M->>R: enters the /patients router
     R->>A: router.use(authMiddleware)
-    A->>A: jwt.verify(token, JWT_SECRET)
-    A->>R: req.user = { userId } and next()
+    A->>A: jwt.verify(token, JWT_SECRET, HS256 only) + zod on the payload
+    A->>R: req.user = { userId, sessionId } and next()
     R->>V: middleware of the POST route
     V->>V: zod parses the body (types, lengths, trim, unknown fields dropped)
     V->>Ctrl: req.body = parsed body and next()
@@ -150,19 +150,23 @@ sequenceDiagram
 
 In `app.ts`, this is the actual order:
 
-1. `corsMiddleware` — CORS headers.
-2. `express.json()` — turns the text body into an object. **If this came
+1. `requestLogger` — generates the `traceId`, puts it in the `X-Trace-Id`
+   header and starts the `AsyncLocalStorage`. **First**, so every request
+   gets one: also a body the JSON parser rejects and a visit to `/docs`.
+2. `/docs` — Swagger UI, with its own `helmet` whose Content-Security-Policy
+   does not force `https` (the docs are opened over plain `http` locally).
+3. `helmet()` — security headers for every API response.
+4. `corsMiddleware` — CORS headers.
+5. `express.json()` — turns the text body into an object. **If this came
    after the routes, `req.body` would be `undefined` everywhere.**
-3. `/docs` — Swagger UI.
-4. `requestLogger` — generates the `traceId`, puts it in the `X-Trace-Id`
-   header and starts the `AsyncLocalStorage`.
-5. `generalLimiter` — limit of 100 requests per 15 min.
-6. The routes.
-7. `routeNotFound` — after every router, so it only answers what none of
+6. `cookieParser()` — reads the refresh cookie for `/auth`.
+7. `generalLimiter` — limit of 100 requests per 15 min.
+8. The routes.
+9. `routeNotFound` — after every router, so it only answers what none of
    them matched: `404 route_not_found` as JSON instead of Express's HTML
    page.
-8. `errorHandler` — last, because an error handler is only reached if
-   something blows up before it (see [Errors](#errors)).
+10. `errorHandler` — last, because an error handler is only reached if
+    something blows up before it (see [Errors](#errors)).
 
 ### Where authorization lives, and why in two places
 
@@ -276,8 +280,9 @@ expects (the database is down, a bug), and controllers have **no
   message ever reaches the client.
 
 The 401s come from `authMiddleware` (`not_authenticated`, `invalid_token`)
-and from `/auth/refresh` (`session_expired`); the 429s from the rate
-limiters (`too_many_requests`).
+and from `/auth/refresh` (`session_expired`); the 403 from the origin check
+of `/auth/refresh` and `/auth/logout` (`origin_not_allowed`); the 429s from
+the rate limiters (`too_many_requests`).
 
 > **Contract change for the app.** Error bodies used to be
 > `{ "error": "..." }`. The front end decides on the status (401 for wrong
@@ -365,10 +370,23 @@ Two security decisions live in there:
 - **The same error for an unknown email and a wrong password.** Both cases
   return `401 invalid_credentials`. If you said "that email does not
   exist", you would be confirming which emails are registered at a clinic.
+  The same goes for the time: an unknown email still runs `bcrypt.compare`
+  against a fixed dummy hash of the same cost, so it does not answer
+  ~100 ms faster than a wrong password.
 
-Both routes use `authLimiter` (5 attempts per 15 min, and only failed ones
-count thanks to `skipSuccessfulRequests`), which is stricter than the
-`generalLimiter` of the rest of the API.
+Each route has its own limiter, stricter than the `generalLimiter` of the
+rest of the API:
+
+- `loginLimiter`: 5 **failed** attempts per 15 min (`skipSuccessfulRequests`),
+  counted per **IP + email** (trimmed and lowercased). Physios behind the
+  same clinic router do not lock each other out; `generalLimiter` still caps
+  how many emails one IP can try.
+- `registerLimiter`: 5 attempts per IP per 15 min, **successful ones
+  included**, because a script that registers accounts is precisely the
+  one that succeeds.
+- `/auth/refresh` has no limiter of its own: its secret is 256 random bits
+  that cannot be guessed, a reused one revokes the session, and a tight
+  limit would only log out a physio with several tabs open.
 
 **One address is one account.** The schemas trim and lowercase the email,
 and the `users` table has a unique index on `lower(email)`, so
@@ -384,6 +402,20 @@ created before a rule changes can still log in.
 
 ---
 
+### Security at the edges
+
+| Measure                          | Where                                     | Why                                                                                                                                                                                                                          |
+| -------------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Configuration parsed once        | `common/config/env.ts`                    | zod validates every variable at startup (`JWT_SECRET` of 32+ characters, URLs, `TRUST_PROXY`). A wrong value stops the process with the names of the bad variables, never their values                                       |
+| `trust proxy` from `TRUST_PROXY` | `app.ts`                                  | Defaults to `false`. Trusting a proxy that is not there lets any client choose its IP with `X-Forwarded-For` and get a fresh rate limit on every request. On Render it is `1`                                                |
+| `helmet()`, no `X-Powered-By`    | `app.ts`                                  | Strict CSP, HSTS, `nosniff`, no framing; and no advert of the framework. Only `/docs` gets a relaxed CSP                                                                                                                     |
+| Pinned JWT algorithm             | `auth.middleware.ts`, `auth.service.ts`   | Signed and verified only with `HS256`, so a token cannot pick how it is checked. The payload is parsed with zod (`userId` positive integer, optional `sessionId` uuid)                                                       |
+| Origin check                     | `common/middlewares/origin.middleware.ts` | The refresh cookie is `SameSite=None` in production, so another site could make the browser POST it. `/auth/refresh` and `/auth/logout` answer `403 origin_not_allowed` to a foreign `Origin`                                |
+| Session-bound cookie             | `auth.controller.ts`                      | The cookie's `Expires` is the session's `expires_at`, not 7 days from each refresh, so the browser drops it when the server would refuse it anyway                                                                           |
+| Log redaction                    | `common/logger.ts`                        | Passwords (also nested), tokens, `Authorization`, `Cookie`, `Set-Cookie`, password and refresh-token hashes and the PostgreSQL `err.detail` (which quotes the values) are redacted. Emails are never logged: the `userId` is |
+
+---
+
 ## 7. The cross-cutting pieces
 
 | Piece                    | File                        | What it solves                                                                                                                      |
@@ -391,7 +423,7 @@ created before a rule changes can still log in.
 | **Connection pool**      | `database/pool.ts`          | The single place that decides which database to talk to, via `DATABASE_URL`. Switching databases **never** needs code changes       |
 | **Configuration**        | `common/config/env.ts`      | Loads `.env` or `.env.test` depending on `NODE_ENV`, and **validates on startup**: if a variable is missing, the app does not start |
 | **Trace ID**             | `common/context.ts`         | `AsyncLocalStorage` carries a unique id per request, so a whole request can be followed across the logs                             |
-| **Logger**               | `common/logger.ts`          | Pino. `debug` level in development, `info` in production                                                                            |
+| **Logger**               | `common/logger.ts`          | Pino. `debug` level in development, `info` in production, with secrets redacted                                                     |
 | **Typing of `req.user`** | `common/types/express.d.ts` | `declare global` + _declaration merging_ to add `user` to Express's `Request`                                                       |
 | **Error body**           | `common/http/errors.ts`     | `sendError()` and the `ErrorCode` union: every error leaves as `{ code, message }`, so no handler can invent another shape          |
 
@@ -406,10 +438,12 @@ such.
    there is no dependency inversion). Practical consequence: the service can
    only be unit-tested without a real database by replacing the repository
    module with `jest.mock`, not by passing it a fake.
-2. **`X-Powered-By` is still enabled** — `app.disable("x-powered-by")` is
-   missing.
-3. **`/docs` is public in production.** A conscious decision for a portfolio
+2. **`/docs` is public in production.** A conscious decision for a portfolio
    project; in a real healthcare API it would sit behind authentication.
+3. **An access token outlives its logout by up to 15 minutes.**
+   `authMiddleware` does not query the session, so a revoked session's last
+   JWT keeps working until it expires. Accepted in
+   [ADR 0003](adr/0003-revocable-sessions.md).
 
 ---
 
