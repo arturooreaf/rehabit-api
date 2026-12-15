@@ -1,5 +1,6 @@
 import type { Request, RequestHandler } from "express";
 import type { z } from "zod";
+import type { ErrorBody } from "../http/errors";
 
 interface RequestSchemas<Params, Body, Query> {
   params?: z.ZodType<Params>;
@@ -10,6 +11,10 @@ interface RequestSchemas<Params, Body, Query> {
 interface ValidationIssue {
   path: string;
   message: string;
+}
+
+interface InvalidInputBody extends ErrorBody {
+  details: ValidationIssue[];
 }
 
 // The handler is typed with the schemas' output, so a route does not compile
@@ -61,7 +66,12 @@ export function validate<
     }
 
     if (details.length > 0) {
-      res.status(400).json({ error: "Invalid input", details });
+      const body: InvalidInputBody = {
+        code: "invalid_input",
+        message: "Invalid input",
+        details,
+      };
+      res.status(400).json(body);
       return;
     }
     next();

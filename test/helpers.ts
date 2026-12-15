@@ -34,7 +34,8 @@ export function tokenSignedWithAnotherSecret(userId: number = DOCTOR_ID) {
 // The 400 body of the validate middleware, with one issue per given path.
 export function invalidInputAt(...paths: string[]) {
   return {
-    error: "Invalid input",
+    code: "invalid_input",
+    message: "Invalid input",
     details: paths.map((path) => ({ path, message: expect.any(String) })),
   };
 }

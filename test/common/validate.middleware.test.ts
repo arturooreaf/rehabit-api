@@ -60,7 +60,8 @@ describe("validate", () => {
 
     expect(res.status).toHaveBeenCalledWith(400);
     expect(res.json).toHaveBeenCalledWith({
-      error: "Invalid input",
+      code: "invalid_input",
+      message: "Invalid input",
       details: [
         { path: "id", message: expect.any(String) },
         { path: "name", message: expect.any(String) },
@@ -73,7 +74,8 @@ describe("validate", () => {
     const { res } = run({ params: { id: "7" }, body: undefined });
 
     expect(res.json).toHaveBeenCalledWith({
-      error: "Invalid input",
+      code: "invalid_input",
+      message: "Invalid input",
       details: [{ path: "", message: expect.any(String) }],
     });
   });
@@ -129,7 +131,8 @@ describe("validate", () => {
 
       expect(response.status).toBe(400);
       expect(response.body).toEqual({
-        error: "Invalid input",
+        code: "invalid_input",
+        message: "Invalid input",
         details: [{ path: "page", message: expect.any(String) }],
       });
     });
