@@ -94,6 +94,24 @@ describe("a physio's day", () => {
   });
 });
 
+describe("two registrations of the same email at once", () => {
+  it("create one account and answer 409 to the other", async () => {
+    const register = (email: string) =>
+      api()
+        .post("/auth/register")
+        .send({ email, password: "Physio-Test-2026!", name: "Laura Gómez" });
+
+    const responses = await Promise.all([
+      register("laura.fisio@example.com"),
+      register("LAURA.FISIO@example.com"),
+    ]);
+
+    const statuses = responses.map((response) => response.status).sort();
+    expect(statuses).toEqual([201, 409]);
+    await expect(countRows("users")).resolves.toBe(1);
+  });
+});
+
 describe("two physios", () => {
   it("each one only sees their own patients", async () => {
     const laura = await registerAndLogin("laura.fisio@example.com");
