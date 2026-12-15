@@ -176,7 +176,7 @@ TOKEN=$(curl -s -X POST http://localhost:3000/auth/login \
 echo $TOKEN
 ```
 
-It expires after one hour.
+It expires after 15 minutes.
 
 ---
 
