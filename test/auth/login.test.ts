@@ -7,7 +7,7 @@ jest.mock("../../src/modules/patients/infra/repositories/patient.repository");
 
 import jwt from "jsonwebtoken";
 import { JWT_SECRET } from "../../src/common/config/env";
-import { api, bearer } from "../helpers";
+import { api, bearer, invalidInputAt } from "../helpers";
 import { patients } from "../patients/helpers";
 import { hashRefreshSecret } from "../../src/modules/auth/refresh-token";
 import {
@@ -170,4 +170,41 @@ describe("POST /auth/login", () => {
     expect(response.status).toBe(500);
     expect(response.body).toEqual({ error: "Error logging in" });
   });
+
+  it("finds the user whatever the case and spaces of the email", async () => {
+    givenUsers(await aUserWithPassword(PASSWORD, { id: 7, email }));
+
+    const response = await api()
+      .post("/auth/login")
+      .send({ email: "  LAURA.Fisio@example.com ", password: PASSWORD });
+
+    expect(response.status).toBe(200);
+    expect(users.findByEmail).toHaveBeenCalledWith(email);
+  });
+
+  it("lets in a user whose password is shorter than today's minimum", async () => {
+    givenUsers(await aUserWithPassword("old", { id: 7, email }));
+
+    const response = await api()
+      .post("/auth/login")
+      .send({ email, password: "old" });
+
+    expect(response.status).toBe(200);
+  });
+
+  it.each([
+    ["no body", {}, ["email", "password"]],
+    ["an email without @", { email: "laura", password: PASSWORD }, ["email"]],
+    ["an empty password", { email, password: "" }, ["password"]],
+    ["a password that is a number", { email, password: 1234 }, ["password"]],
+  ])(
+    "answers 400 for %s, without looking anyone up",
+    async (_case, body, fields) => {
+      const response = await api().post("/auth/login").send(body);
+
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual(invalidInputAt(...fields));
+      expect(users.findByEmail).not.toHaveBeenCalled();
+    },
+  );
 });

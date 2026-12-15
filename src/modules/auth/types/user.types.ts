@@ -1,3 +1,6 @@
+import type { z } from "zod";
+import type { loginSchema, registerSchema } from "../auth.schemas";
+
 export interface User {
   id: number;
   email: string;
@@ -5,11 +8,7 @@ export interface User {
   name: string;
 }
 
-export interface RegisterUserInput {
-  email: string;
-  password: string;
-  name: string;
-}
+export type RegisterUserInput = z.infer<typeof registerSchema>;
 
 export interface CreateUserInput {
   email: string;
@@ -21,10 +20,7 @@ export interface UserView {
   email: string;
   name: string;
 }
-export interface LoginInput {
-  email: string;
-  password: string;
-}
+export type LoginInput = z.infer<typeof loginSchema>;
 export interface LoginResult {
   token: string;
   refreshToken: string;
