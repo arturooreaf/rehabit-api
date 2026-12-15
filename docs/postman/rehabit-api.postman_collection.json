@@ -382,7 +382,7 @@
                 }
               }
             },
-            "description": "400 'Invalid data'. The validation middleware stops it before the controller."
+            "description": "400 'Invalid input' with the failing field in details. The validate middleware stops it before the controller."
           },
           "event": [
             {
@@ -443,7 +443,7 @@
                 "abc"
               ]
             },
-            "description": "400 'Id must be a number'. The controller stops it before touching the database."
+            "description": "400 'Invalid input' on the id. The validate middleware stops it before touching the database."
           },
           "event": [
             {
