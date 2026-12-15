@@ -59,7 +59,10 @@ describe("POST /appointments", () => {
       .send(validBody);
 
     expect(response.status).toBe(500);
-    expect(response.body).toEqual({ error: "Error creating appointment" });
+    expect(response.body).toEqual({
+      code: "internal_error",
+      message: "Internal server error",
+    });
     expect(JSON.stringify(response.body)).not.toContain("foreign key");
   });
 
@@ -72,7 +75,10 @@ describe("POST /appointments", () => {
       .send({ ...validBody, patient_id: 999 });
 
     expect(response.status).toBe(404);
-    expect(response.body).toEqual({ error: "Patient not found" });
+    expect(response.body).toEqual({
+      code: "patient_not_found",
+      message: "Patient not found",
+    });
   });
 
   it("user B gets 404 booking an appointment for user A's patient", async () => {
@@ -84,7 +90,10 @@ describe("POST /appointments", () => {
       .send(validBody);
 
     expect(response.status).toBe(404);
-    expect(response.body).toEqual({ error: "Patient not found" });
+    expect(response.body).toEqual({
+      code: "patient_not_found",
+      message: "Patient not found",
+    });
     expect(appointments.create).toHaveBeenCalledWith(
       validBody,
       OTHER_DOCTOR_ID,

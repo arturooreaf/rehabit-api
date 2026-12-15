@@ -12,16 +12,21 @@ info:
     `POST /auth/refresh` trades it for a new access token, and
     `POST /auth/logout` revokes the session.
 
-    Every error response has the same shape: `{ "error": "message" }`.
-    Invalid input answers 400 with `{ "error": "Invalid input", "details": [...] }`,
-    one entry per problem. Strings are trimmed and unknown fields are ignored.
+    Every error response has the same shape: `{ "code": "...", "message": "..." }`
+    (see the `Error` schema). Clients branch on `code`, which is stable;
+    `message` is for people and may change. Invalid input answers 400 with
+    `code: invalid_input` and a `details` array, one entry per problem.
+    Strings are trimmed and unknown fields are ignored.
 
     Every route except `/docs` goes through a general rate limiter: 100 requests
     per IP every 15 minutes. `/auth/register` and `/auth/login` also have a
     stricter limiter (see each endpoint).
 
-    A request body that is not valid JSON is rejected by the global error
-    handler with `500 { "error": "Internal server error" }`.
+    A request body that is not valid JSON answers `400 invalid_json`, and one
+    over 100 kB answers `413 payload_too_large`. A path or method the API does
+    not have answers `404 route_not_found`; under `/patients`, `/appointments`
+    and `/emails` the token is checked first, so a caller without one gets 401.
+    Any unexpected failure answers `500 internal_error` with no details.
 
 servers:
   - url: http://localhost:3000
@@ -79,6 +84,8 @@ paths:
                 $ref: "#/components/schemas/UserView"
         "400":
           $ref: "#/components/responses/InvalidInput"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "409":
           description: |
             The email is already registered, whatever its case. Two
@@ -89,17 +96,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
               example:
-                error: Email is already registered
+                code: email_taken
+                message: Email is already registered
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
-          description: Unexpected server error
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-              example:
-                error: Error registering user
+          $ref: "#/components/responses/InternalError"
 
   /auth/login:
     post:
@@ -126,6 +128,8 @@ paths:
                 $ref: "#/components/schemas/LoginResult"
         "400":
           $ref: "#/components/responses/InvalidInput"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "401":
           description: |
             Invalid credentials.
@@ -138,17 +142,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
               example:
-                error: Invalid credentials
+                code: invalid_credentials
+                message: Invalid credentials
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
-          description: Unexpected server error
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-              example:
-                error: Error logging in
+          $ref: "#/components/responses/InternalError"
 
   /auth/refresh:
     post:
@@ -185,7 +184,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
               example:
-                error: Session expired
+                code: session_expired
+                message: Session expired
         "500":
           $ref: "#/components/responses/InternalError"
 
@@ -226,13 +226,7 @@ paths:
         "429":
           $ref: "#/components/responses/GeneralTooManyRequests"
         "500":
-          description: Unexpected server error
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-              example:
-                error: Server error
+          $ref: "#/components/responses/InternalError"
 
     post:
       tags: [Patients]
@@ -253,18 +247,14 @@ paths:
                 $ref: "#/components/schemas/Patient"
         "400":
           $ref: "#/components/responses/InvalidInput"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "429":
           $ref: "#/components/responses/GeneralTooManyRequests"
         "500":
-          description: Unexpected server error
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-              example:
-                error: Error creating patient
+          $ref: "#/components/responses/InternalError"
 
   /patients/{id}:
     # Path parameters declared here apply to all three methods.
@@ -290,13 +280,7 @@ paths:
         "429":
           $ref: "#/components/responses/GeneralTooManyRequests"
         "500":
-          description: Unexpected server error
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-              example:
-                error: Error getting patient
+          $ref: "#/components/responses/InternalError"
 
     patch:
       tags: [Patients]
@@ -319,6 +303,8 @@ paths:
                 $ref: "#/components/schemas/Patient"
         "400":
           $ref: "#/components/responses/InvalidInput"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -326,13 +312,7 @@ paths:
         "429":
           $ref: "#/components/responses/GeneralTooManyRequests"
         "500":
-          description: Unexpected server error
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-              example:
-                error: Error updating patient
+          $ref: "#/components/responses/InternalError"
 
     delete:
       tags: [Patients]
@@ -350,13 +330,7 @@ paths:
         "429":
           $ref: "#/components/responses/GeneralTooManyRequests"
         "500":
-          description: Unexpected server error
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-              example:
-                error: Error deleting patient
+          $ref: "#/components/responses/InternalError"
 
   # ───────────────────────── APPOINTMENTS ──────────────────────
   /appointments:
@@ -378,13 +352,7 @@ paths:
         "429":
           $ref: "#/components/responses/GeneralTooManyRequests"
         "500":
-          description: Unexpected server error
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-              example:
-                error: Error getting appointments
+          $ref: "#/components/responses/InternalError"
 
     post:
       tags: [Appointments]
@@ -407,6 +375,8 @@ paths:
                 $ref: "#/components/schemas/Appointment"
         "400":
           $ref: "#/components/responses/InvalidInput"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -414,13 +384,7 @@ paths:
         "429":
           $ref: "#/components/responses/GeneralTooManyRequests"
         "500":
-          description: Unexpected server error
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-              example:
-                error: Error creating appointment
+          $ref: "#/components/responses/InternalError"
 
   /appointments/{id}:
     parameters:
@@ -445,13 +409,7 @@ paths:
         "429":
           $ref: "#/components/responses/GeneralTooManyRequests"
         "500":
-          description: Unexpected server error
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-              example:
-                error: Error getting appointment
+          $ref: "#/components/responses/InternalError"
 
     patch:
       tags: [Appointments]
@@ -472,6 +430,8 @@ paths:
                 $ref: "#/components/schemas/Appointment"
         "400":
           $ref: "#/components/responses/InvalidInput"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -479,13 +439,7 @@ paths:
         "429":
           $ref: "#/components/responses/GeneralTooManyRequests"
         "500":
-          description: Unexpected server error
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-              example:
-                error: Error updating appointment
+          $ref: "#/components/responses/InternalError"
 
     delete:
       tags: [Appointments]
@@ -502,13 +456,7 @@ paths:
         "429":
           $ref: "#/components/responses/GeneralTooManyRequests"
         "500":
-          description: Unexpected server error
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-              example:
-                error: Error deleting appointment
+          $ref: "#/components/responses/InternalError"
 
   # ───────────────────────────── EMAIL ─────────────────────────
   /emails:
@@ -535,6 +483,8 @@ paths:
                 $ref: "#/components/schemas/SendEmailResult"
         "400":
           $ref: "#/components/responses/InvalidInput"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "429":
@@ -550,15 +500,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
               example:
-                error: Could not send email
+                code: email_not_sent
+                message: Could not send email
         "500":
-          description: Unexpected server error
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-              example:
-                error: Error sending email
+          $ref: "#/components/responses/InternalError"
 
 # ═════════════════════════════════════════════════════════════════
 # Reusable pieces. Defined once and referenced with $ref.
@@ -602,31 +547,56 @@ components:
   # Error responses shared by several endpoints.
   responses:
     InternalError:
-      description: Unexpected server error, without details
+      description: Unexpected server error. The details go to the log, never to the client.
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
           example:
-            error: Internal server error
+            code: internal_error
+            message: Internal server error
+
+    PayloadTooLarge:
+      description: The body is over the 100 kB limit of the JSON parser
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: payload_too_large
+            message: The request body is too large
 
     InvalidInput:
       description: |
         The id or the body breaks the rules of its schema. `details` lists
         every problem at once; an empty `path` points at the body as a whole
         (for example a PATCH without any known field). The rejected value is
-        never sent back.
+        never sent back. A body that is not valid JSON answers `invalid_json`
+        without `details`.
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/ValidationError"
-          example:
-            error: Invalid input
-            details:
-              - path: id
-                message: Must be a positive whole number
-              - path: age
-                message: "Too big: expected number to be <=130"
+            # anyOf, not oneOf: an invalid_input body is also a valid Error,
+            # so with oneOf it would match both and fail validation.
+            anyOf:
+              - $ref: "#/components/schemas/ValidationError"
+              - $ref: "#/components/schemas/Error"
+          examples:
+            invalidInput:
+              summary: The input breaks the schema
+              value:
+                code: invalid_input
+                message: Invalid input
+                details:
+                  - path: id
+                    message: Must be a positive whole number
+                  - path: age
+                    message: "Too big: expected number to be <=130"
+            invalidJson:
+              summary: The body is not valid JSON
+              value:
+                code: invalid_json
+                message: The request body is not valid JSON
 
     Unauthorized:
       description: Missing, invalid or expired token
@@ -638,11 +608,13 @@ components:
             missingToken:
               summary: "No `Authorization: Bearer <token>` header"
               value:
-                error: Token not provided
+                code: not_authenticated
+                message: Token not provided
             invalidToken:
               summary: The token is invalid or has expired
               value:
-                error: Invalid or expired token
+                code: invalid_token
+                message: Invalid or expired token
 
     PatientNotFound:
       description: |
@@ -653,7 +625,8 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
           example:
-            error: Patient not found
+            code: patient_not_found
+            message: Patient not found
 
     AppointmentNotFound:
       description: |
@@ -664,7 +637,8 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
           example:
-            error: Appointment not found
+            code: appointment_not_found
+            message: Appointment not found
 
     TooManyRequests:
       description: |
@@ -675,7 +649,8 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
           example:
-            error: Too many attempts. Please try again in 15 minutes.
+            code: too_many_requests
+            message: Too many attempts. Please try again in 15 minutes.
 
     GeneralTooManyRequests:
       description: "General rate limit reached: 100 requests per IP in a 15-minute window."
@@ -684,21 +659,47 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
           example:
-            error: Too many requests. Please try again later.
+            code: too_many_requests
+            message: Too many requests. Please try again later.
 
   schemas:
     Error:
       type: object
+      required: [code, message]
       properties:
-        error:
+        code:
+          type: string
+          description: |
+            Stable and machine-readable; a code is never renamed once it
+            ships. `message` is for people and may change.
+          enum:
+            - invalid_input
+            - invalid_json
+            - payload_too_large
+            - invalid_credentials
+            - email_taken
+            - not_authenticated
+            - invalid_token
+            - session_expired
+            - patient_not_found
+            - appointment_not_found
+            - email_not_sent
+            - route_not_found
+            - too_many_requests
+            - internal_error
+          example: patient_not_found
+        message:
           type: string
           example: Patient not found
 
     ValidationError:
       type: object
-      required: [error, details]
+      required: [code, message, details]
       properties:
-        error:
+        code:
+          type: string
+          enum: [invalid_input]
+        message:
           type: string
           example: Invalid input
         details:
@@ -899,7 +900,7 @@ components:
       properties:
         token:
           type: string
-          description: JWT. Expires after one hour.
+          description: JWT. Expires after 15 minutes.
           example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
         user:
           $ref: "#/components/schemas/UserView"

@@ -31,10 +31,28 @@ describe("the trace id", () => {
 });
 
 describe("an unknown route", () => {
-  it("answers 404", async () => {
+  it("answers 404 route_not_found as JSON", async () => {
     const response = await api().get("/this-route-does-not-exist");
 
     expect(response.status).toBe(404);
+    expect(response.headers["content-type"]).toContain("application/json");
+    expect(response.body).toEqual({
+      code: "route_not_found",
+      message: "Route not found",
+    });
+  });
+
+  it("answers the same 404 to a public path with an unknown method", async () => {
+    const response = await api().put("/auth/login");
+
+    expect(response.status).toBe(404);
+    expect(response.body.code).toBe("route_not_found");
+  });
+
+  it("answers 401, not 404, to an unknown path under a protected router", async () => {
+    const response = await api().get("/patients/1/notes");
+
+    expect(response.status).toBe(401);
   });
 });
 
@@ -90,15 +108,40 @@ describe("CORS", () => {
 });
 
 describe("a body that is not valid JSON", () => {
-  it("does not leak the parser error to the client", async () => {
-    const response = await api()
+  const sendBrokenJson = () =>
+    api()
       .post("/auth/login")
       .set("Content-Type", "application/json")
       .send('{"email": "a@example.com",');
 
+  it("answers 400 invalid_json", async () => {
+    const response = await sendBrokenJson();
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({
+      code: "invalid_json",
+      message: "The request body is not valid JSON",
+    });
+  });
+
+  it("does not leak the parser error to the client", async () => {
+    const response = await sendBrokenJson();
+
     expect(JSON.stringify(response.body)).not.toContain("Unexpected");
     expect(response.body).not.toHaveProperty("stack");
   });
+});
 
-  it.todo("answers 400 instead of 500");
+describe("a body over the 100 kB JSON limit", () => {
+  it("answers 413 payload_too_large", async () => {
+    const response = await api()
+      .post("/auth/login")
+      .send({ email: "a@example.com", password: "x".repeat(101 * 1024) });
+
+    expect(response.status).toBe(413);
+    expect(response.body).toEqual({
+      code: "payload_too_large",
+      message: "The request body is too large",
+    });
+  });
 });

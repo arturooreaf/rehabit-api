@@ -15,23 +15,23 @@ import {
   LoginInput,
   LoginResult,
   RefreshResult,
+  RegisterResult,
   RegisterUserInput,
   User,
-  UserView,
 } from "./types/user.types";
 
 import { JWT_SECRET } from "../../common/config/env";
 
 export async function register(
   data: RegisterUserInput,
-): Promise<UserView | null> {
+): Promise<RegisterResult> {
   const userExisting = await userRepository.findByEmail(data.email);
   if (userExisting) {
     logger.warn(
       { email: data.email },
       "Registration rejected: email already exists",
     );
-    return null;
+    return { outcome: "email_taken" };
   }
 
   const password_hash = await bcrypt.hash(data.password, 10);
@@ -49,21 +49,24 @@ export async function register(
         { email: data.email },
         "Registration rejected: email registered concurrently",
       );
-      return null;
+      return { outcome: "email_taken" };
     }
     throw error;
   }
 
   logger.info({ userId: newUser.id }, "User registered");
 
-  return { id: newUser.id, email: newUser.email, name: newUser.name };
+  return {
+    outcome: "registered",
+    user: { id: newUser.id, email: newUser.email, name: newUser.name },
+  };
 }
 
-export async function login(data: LoginInput): Promise<LoginResult | null> {
+export async function login(data: LoginInput): Promise<LoginResult> {
   const user = await userRepository.findByEmail(data.email);
   if (!user) {
     logger.warn({ email: data.email }, "Login failed: email does not exist");
-    return null;
+    return { outcome: "invalid_credentials" };
   }
 
   const passwordMatches = await bcrypt.compare(
@@ -72,7 +75,7 @@ export async function login(data: LoginInput): Promise<LoginResult | null> {
   );
   if (!passwordMatches) {
     logger.warn({ userId: user.id }, "Login failed: wrong password");
-    return null;
+    return { outcome: "invalid_credentials" };
   }
 
   const refreshSecret = generateRefreshSecret();
@@ -85,6 +88,7 @@ export async function login(data: LoginInput): Promise<LoginResult | null> {
   logger.info({ userId: user.id, sessionId: session.id }, "Login successful");
 
   return {
+    outcome: "logged_in",
     token: signAccessToken(user.id, session.id),
     refreshToken: buildRefreshToken(session.id, refreshSecret),
     user: { id: user.id, email: user.email, name: user.name },

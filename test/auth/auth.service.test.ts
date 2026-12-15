@@ -13,7 +13,7 @@ import {
 } from "./helpers";
 
 describe("authService.register", () => {
-  it("answers null and saves nothing when the email exists", async () => {
+  it("answers email_taken and saves nothing when the email exists", async () => {
     givenUsers(aUser({ email: "laura.fisio@example.com" }));
 
     const result = await authService.register({
@@ -22,7 +22,7 @@ describe("authService.register", () => {
       name: "Laura Gómez",
     });
 
-    expect(result).toBeNull();
+    expect(result).toEqual({ outcome: "email_taken" });
     expect(users.create).not.toHaveBeenCalled();
   });
 
@@ -37,9 +37,8 @@ describe("authService.register", () => {
     });
 
     expect(result).toEqual({
-      id: 3,
-      email: "new@example.com",
-      name: "Pablo Torres",
+      outcome: "registered",
+      user: { id: 3, email: "new@example.com", name: "Pablo Torres" },
     });
   });
 });
@@ -51,13 +50,15 @@ describe("authService.register when another request registers the email first", 
     name: "Laura Gómez",
   };
 
-  it("answers null when the INSERT hits the unique index", async () => {
+  it("answers email_taken when the INSERT hits the unique index", async () => {
     givenUsers();
     users.create.mockRejectedValue(
       Object.assign(new Error("duplicate key value"), { code: "23505" }),
     );
 
-    await expect(authService.register(newUser)).resolves.toBeNull();
+    await expect(authService.register(newUser)).resolves.toEqual({
+      outcome: "email_taken",
+    });
   });
 
   it("still throws any other database error", async () => {
@@ -72,7 +73,7 @@ describe("authService.register when another request registers the email first", 
 });
 
 describe("authService.login", () => {
-  it("answers null for an unknown email without checking any password", async () => {
+  it("answers invalid_credentials for an unknown email without checking any password", async () => {
     givenUsers();
 
     const result = await authService.login({
@@ -80,10 +81,10 @@ describe("authService.login", () => {
       password: PASSWORD,
     });
 
-    expect(result).toBeNull();
+    expect(result).toEqual({ outcome: "invalid_credentials" });
   });
 
-  it("answers null for a wrong password", async () => {
+  it("answers invalid_credentials for a wrong password", async () => {
     givenUsers(await aUserWithPassword(PASSWORD, { email: "a@example.com" }));
 
     const result = await authService.login({
@@ -91,7 +92,7 @@ describe("authService.login", () => {
       password: "wrong",
     });
 
-    expect(result).toBeNull();
+    expect(result).toEqual({ outcome: "invalid_credentials" });
   });
 
   it("answers a token, a refresh token and the public user for the right password", async () => {
@@ -106,6 +107,7 @@ describe("authService.login", () => {
     });
 
     expect(result).toEqual({
+      outcome: "logged_in",
       token: expect.any(String),
       refreshToken: expect.stringMatching(new RegExp(`^${SESSION_ID}\\.`)),
       user: { id: 4, email: "a@example.com", name: "Laura Gómez" },

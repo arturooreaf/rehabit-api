@@ -52,7 +52,10 @@ describe("GET /appointments", () => {
     const response = await api().get("/appointments").set(signedInAs());
 
     expect(response.status).toBe(500);
-    expect(response.body).toEqual({ error: "Error getting appointments" });
+    expect(response.body).toEqual({
+      code: "internal_error",
+      message: "Internal server error",
+    });
   });
 
   it("refuses a request without a token", async () => {

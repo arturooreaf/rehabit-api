@@ -49,7 +49,10 @@ describe("PATCH /patients/:id", () => {
       .send({ age: 43 });
 
     expect(response.status).toBe(404);
-    expect(response.body).toEqual({ error: "Patient not found" });
+    expect(response.body).toEqual({
+      code: "patient_not_found",
+      message: "Patient not found",
+    });
   });
 
   it("user B gets 404 updating user A's patient", async () => {
@@ -61,7 +64,10 @@ describe("PATCH /patients/:id", () => {
       .send({ diagnosis: "Recovered" });
 
     expect(response.status).toBe(404);
-    expect(response.body).toEqual({ error: "Patient not found" });
+    expect(response.body).toEqual({
+      code: "patient_not_found",
+      message: "Patient not found",
+    });
     expect(patients.update).toHaveBeenCalledWith(10, OTHER_DOCTOR_ID, {
       diagnosis: "Recovered",
     });
@@ -134,7 +140,10 @@ describe("PATCH /patients/:id", () => {
       .send({ age: 43 });
 
     expect(response.status).toBe(500);
-    expect(response.body).toEqual({ error: "Error updating patient" });
+    expect(response.body).toEqual({
+      code: "internal_error",
+      message: "Internal server error",
+    });
   });
 
   it("refuses a request without a token", async () => {

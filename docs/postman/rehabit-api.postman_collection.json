@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Rehabit API",
-    "description": "Test collection for the patients and appointments API.\n\nHOW TO USE IT\n1. Start the API: docker compose up -d && npm run dev\n2. Run 'Auth > Login'. Its script saves the token automatically.\n3. Every other request already uses it: nothing to copy.\n\nThe token expires after one hour: if you start getting 401s, run Login again.\n\nThe 'Patients > Delete' request deletes patient 1, so the second time\nit returns 404. That is expected.",
+    "description": "Test collection for the patients and appointments API.\n\nHOW TO USE IT\n1. Start the API: docker compose up -d && npm run dev\n2. Run 'Auth > Login'. Its script saves the token automatically.\n3. Every other request already uses it: nothing to copy.\n\nThe token expires after 15 minutes: if you start getting 401s, run Login again.\n\nThe 'Patients > Delete' request deletes patient 1, so the second time\nit returns 404. That is expected.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {

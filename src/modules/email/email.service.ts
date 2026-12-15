@@ -5,7 +5,7 @@ import { SendEmailInput, SendEmailResult } from "./types/email.types";
 
 export async function sendEmail(
   data: SendEmailInput,
-): Promise<SendEmailResult | null> {
+): Promise<SendEmailResult> {
   const { data: sent, error } = await resendClient.emails.send({
     from: RESEND_FROM,
     to: data.to,
@@ -15,9 +15,9 @@ export async function sendEmail(
 
   if (error || !sent) {
     logger.error({ err: error }, "Resend rejected the email");
-    return null;
+    return { outcome: "rejected" };
   }
 
   logger.info({ emailId: sent.id }, "Email sent");
-  return { id: sent.id };
+  return { outcome: "sent", id: sent.id };
 }

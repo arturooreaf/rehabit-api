@@ -31,7 +31,10 @@ describe("GET /patients/:id", () => {
     const response = await api().get("/patients/999").set(signedInAs());
 
     expect(response.status).toBe(404);
-    expect(response.body).toEqual({ error: "Patient not found" });
+    expect(response.body).toEqual({
+      code: "patient_not_found",
+      message: "Patient not found",
+    });
   });
 
   it("user B gets 404 reading user A's patient", async () => {
@@ -42,7 +45,10 @@ describe("GET /patients/:id", () => {
       .set(signedInAs(OTHER_DOCTOR_ID));
 
     expect(response.status).toBe(404);
-    expect(response.body).toEqual({ error: "Patient not found" });
+    expect(response.body).toEqual({
+      code: "patient_not_found",
+      message: "Patient not found",
+    });
     expect(patients.getById).toHaveBeenCalledWith(10, OTHER_DOCTOR_ID);
   });
 
@@ -63,7 +69,10 @@ describe("GET /patients/:id", () => {
     const response = await api().get("/patients/10").set(signedInAs());
 
     expect(response.status).toBe(500);
-    expect(response.body).toEqual({ error: "Error getting patient" });
+    expect(response.body).toEqual({
+      code: "internal_error",
+      message: "Internal server error",
+    });
   });
 
   it("refuses a request without a token", async () => {

@@ -77,7 +77,10 @@ describe("POST /emails", () => {
       .send(anEmail);
 
     expect(response.status).toBe(502);
-    expect(response.body).toEqual({ error: "Could not send email" });
+    expect(response.body).toEqual({
+      code: "email_not_sent",
+      message: "Could not send email",
+    });
   });
 
   it("answers 500 when Resend cannot be reached", async () => {
@@ -89,7 +92,10 @@ describe("POST /emails", () => {
       .send(anEmail);
 
     expect(response.status).toBe(500);
-    expect(response.body).toEqual({ error: "Error sending email" });
+    expect(response.body).toEqual({
+      code: "internal_error",
+      message: "Internal server error",
+    });
   });
 
   it("trims the fields before sending them", async () => {

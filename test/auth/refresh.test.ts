@@ -43,7 +43,10 @@ describe("POST /auth/refresh", () => {
     const response = await api().post("/auth/refresh");
 
     expect(response.status).toBe(401);
-    expect(response.body).toEqual({ error: "Session expired" });
+    expect(response.body).toEqual({
+      code: "session_expired",
+      message: "Session expired",
+    });
     expect(sessions.findById).not.toHaveBeenCalled();
   });
 
@@ -128,6 +131,9 @@ describe("POST /auth/refresh", () => {
       .set(withRefreshCookie(currentToken));
 
     expect(response.status).toBe(500);
-    expect(response.body).toEqual({ error: "Internal server error" });
+    expect(response.body).toEqual({
+      code: "internal_error",
+      message: "Internal server error",
+    });
   });
 });

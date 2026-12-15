@@ -28,7 +28,8 @@ export function tokenSignedWithAnotherSecret(userId: number = DOCTOR_ID) {
 
 export function invalidInputAt(...paths: string[]) {
   return {
-    error: "Invalid input",
+    code: "invalid_input",
+    message: "Invalid input",
     details: paths.map((path) => ({ path, message: expect.any(String) })),
   };
 }

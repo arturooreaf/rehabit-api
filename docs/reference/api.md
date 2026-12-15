@@ -90,7 +90,7 @@ full row, but the service builds a view object with only the public fields.
 
 **400 Bad Request** if a field breaks a rule (see section 6.5).
 
-**409 Conflict** with `{"error":"Email is already registered"}` if the email
+**409 Conflict** with code `email_taken` if the email
 is already registered, whatever its case: `Demo@Example.com` and
 `demo@example.com` are the same account. Two registrations of the same email
 at the same time also end in one `201` and one `409`.
@@ -112,7 +112,7 @@ curl -X POST http://localhost:3000/auth/login \
 }
 ```
 
-**401 Unauthorized** with the message `Invalid credentials`, both when the
+**401 Unauthorized** with code `invalid_credentials`, both when the
 email does not exist and when the password does not match. The response is
 deliberately identical in both cases so registered users cannot be
 enumerated.
@@ -155,18 +155,18 @@ curl -s -b cookies.txt -c cookies.txt -X POST http://localhost:3000/auth/logout
 # 204: the session is revoked; the next refresh answers 401
 ```
 
-| Situation of the refresh cookie                 | Code | Body                           |
-| ----------------------------------------------- | ---- | ------------------------------ |
-| Missing, malformed, expired, revoked or unknown | 401  | `{"error":"Session expired"}`  |
-| An old one (already rotated) of a live session  | 401  | the session is revoked as well |
+| Situation of the refresh cookie                 | Status | Error code                                    |
+| ----------------------------------------------- | ------ | --------------------------------------------- |
+| Missing, malformed, expired, revoked or unknown | 401    | `session_expired`                             |
+| An old one (already rotated) of a live session  | 401    | `session_expired`, and the session is revoked |
 
 ### 2.5 Responses without a valid token
 
-| Situation                 | Code | Body                                   |
-| ------------------------- | ---- | -------------------------------------- |
-| No `Authorization` header | 401  | `{"error":"Token not provided"}`       |
-| Malformed header          | 401  | `{"error":"Token not provided"}`       |
-| Invalid or expired token  | 401  | `{"error":"Invalid or expired token"}` |
+| Situation                 | Status | Error code          |
+| ------------------------- | ------ | ------------------- |
+| No `Authorization` header | 401    | `not_authenticated` |
+| Malformed header          | 401    | `not_authenticated` |
+| Invalid or expired token  | 401    | `invalid_token`     |
 
 ---
 
@@ -202,7 +202,7 @@ curl http://localhost:3000/patients/1 -H "Authorization: Bearer $TOKEN"
 }
 ```
 
-**404** with `{"error":"Patient not found"}` if it does not exist or belongs
+**404** with code `patient_not_found` if it does not exist or belongs
 to another user. **400** if the id is not a positive whole number (`abc`,
 `0`, `-3`, `1.5`, `0x10` are all refused).
 
@@ -230,7 +230,8 @@ curl -X POST http://localhost:3000/patients \
 
 ```json
 {
-  "error": "Invalid input",
+  "code": "invalid_input",
+  "message": "Invalid input",
   "details": [
     {
       "path": "age",
@@ -266,7 +267,7 @@ instead of being overwritten with null.
 **400** if the body has none of the three fields (the issue has an empty
 `path`), if any of them breaks the rules of create, or if the id is not a
 positive whole number.
-**404** with `{"error":"Patient not found"}` if it does not exist or belongs
+**404** with code `patient_not_found` if it does not exist or belongs
 to another user.
 
 ### Delete
@@ -319,11 +320,11 @@ curl -X POST http://localhost:3000/appointments \
 **400** if a field breaks a rule: a date without a time zone, an impossible
 date such as `2026-02-30T10:00:00Z`, or a `patient_id` sent as text.
 
-**404** with `{"error":"Patient not found"}` if the patient does not exist or
+**404** with code `patient_not_found` if the patient does not exist or
 belongs to another user.
 
 `PATCH /appointments/:id` takes `date` and `reason` with the same rules, and
-at least one of them. **404** with `{"error":"Appointment not found"}` and
+at least one of them. **404** with code `appointment_not_found` and
 **400** for an invalid id on the `/:id` routes, as with patients.
 
 ---
@@ -348,7 +349,7 @@ is queued, not delivered.
 | `subject` | string | Yes      | 1 to 200 characters after trimming    |
 | `text`    | string | Yes      | 1 to 10,000 characters after trimming |
 
-**400** if a field breaks a rule (see section 6.5). **502** with `Could not send email` if the
+**400** if a field breaks a rule (see section 6.5). **502** with code `email_not_sent` if the
 email provider rejects it.
 
 ---
@@ -362,7 +363,8 @@ email provider rejects it.
 | `/auth/login` and `/auth/register` | 5 **failed** attempts | 15 min |
 | Rest of the API                    | 100 requests          | 15 min |
 
-When exceeded, it returns **429 Too Many Requests**.
+When exceeded, it returns **429 Too Many Requests** with code
+`too_many_requests`.
 
 The authentication limiter is configured with `skipSuccessfulRequests`, so it
 only counts failed attempts: a legitimate user is not locked out for logging
@@ -434,10 +436,12 @@ it harder to find real failures.
 | 201  | Resource created                                        |
 | 202  | Accepted for processing (email queued)                  |
 | 204  | Successful, no content in the response                  |
-| 400  | Invalid input data                                      |
+| 400  | Invalid input data, or a body that is not valid JSON    |
 | 401  | Not authenticated: token missing, invalid or expired    |
 | 404  | The resource does not exist, or belongs to someone else |
+| 404  | The route does not exist                                |
 | 409  | Conflict with the current state                         |
+| 413  | The JSON body is over 100 kB                            |
 | 429  | Rate limit exceeded                                     |
 | 500  | Internal error                                          |
 | 502  | An external service (the email provider) failed         |
@@ -451,7 +455,8 @@ once, with the field it belongs to:
 
 ```json
 {
-  "error": "Invalid input",
+  "code": "invalid_input",
+  "message": "Invalid input",
   "details": [
     { "path": "id", "message": "Must be a positive whole number" },
     { "path": "age", "message": "Too big: expected number to be <=130" }
@@ -461,6 +466,41 @@ once, with the field it belongs to:
 
 An empty `path` means the problem is the body as a whole, for example a
 `PATCH` without any field it knows. The rejected value is never sent back.
+
+---
+
+### 6.6 Error responses
+
+Every error has the same body: a stable `code` to branch on and a `message`
+for people, which may change.
+
+```json
+{ "code": "patient_not_found", "message": "Patient not found" }
+```
+
+| Status | Code                    | When                                                     |
+| ------ | ----------------------- | -------------------------------------------------------- |
+| 400    | `invalid_input`         | The id, body or query breaks its schema (with `details`) |
+| 400    | `invalid_json`          | The body is not valid JSON                               |
+| 401    | `invalid_credentials`   | Login with an unknown email or a wrong password          |
+| 401    | `not_authenticated`     | No `Authorization: Bearer` header                        |
+| 401    | `invalid_token`         | The access token is invalid or expired                   |
+| 401    | `session_expired`       | The refresh cookie is missing or its session ended       |
+| 404    | `patient_not_found`     | Not one of your patients                                 |
+| 404    | `appointment_not_found` | Not an appointment of one of your patients               |
+| 404    | `route_not_found`       | No such path or method                                   |
+| 409    | `email_taken`           | Registering an email that already has an account         |
+| 413    | `payload_too_large`     | The JSON body is over 100 kB                             |
+| 429    | `too_many_requests`     | A rate limit was reached                                 |
+| 500    | `internal_error`        | Anything unexpected; the details are only in the log     |
+| 502    | `email_not_sent`        | The email provider rejected the email                    |
+
+Under `/patients`, `/appointments` and `/emails` the token is checked before
+anything else, so an unknown path there answers 401 to a caller without one.
+
+> Before this, error bodies were `{ "error": "..." }`. The app decides on the
+> status (401, 409), and where it shows an error to the user it reads
+> `message` with `error` as a fallback, so both shapes work.
 
 ---
 
@@ -474,7 +514,7 @@ PostgreSQL container is not available.
 The log shows the reason:
 
 ```
-ERROR: Error logging in
+ERROR: Unhandled error
     err: { "message": "connect ECONNREFUSED 127.0.0.1:5433" }
 ```
 
@@ -491,12 +531,3 @@ The token has expired. Log in again (section 2.3).
 
 The failed-attempt limit has been reached. Wait 15 minutes or restart the
 process, since the counter lives in memory.
-
----
-
-## 8. Known limitations
-
-**Error handling.** There is a global error handler, but it never runs
-because each controller catches its own exceptions and responds directly. The
-right design is to define custom error classes, throw them from the service
-layer and translate them to status codes in a single place.

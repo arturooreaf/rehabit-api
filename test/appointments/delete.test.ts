@@ -25,7 +25,10 @@ describe("DELETE /appointments/:id", () => {
     const response = await api().delete("/appointments/999").set(signedInAs());
 
     expect(response.status).toBe(404);
-    expect(response.body).toEqual({ error: "Appointment not found" });
+    expect(response.body).toEqual({
+      code: "appointment_not_found",
+      message: "Appointment not found",
+    });
   });
 
   it("user B gets 404 deleting user A's appointment", async () => {
@@ -36,7 +39,10 @@ describe("DELETE /appointments/:id", () => {
       .set(signedInAs(OTHER_DOCTOR_ID));
 
     expect(response.status).toBe(404);
-    expect(response.body).toEqual({ error: "Appointment not found" });
+    expect(response.body).toEqual({
+      code: "appointment_not_found",
+      message: "Appointment not found",
+    });
     expect(appointments.remove).toHaveBeenCalledWith(100, OTHER_DOCTOR_ID);
   });
 
@@ -58,7 +64,10 @@ describe("DELETE /appointments/:id", () => {
     const response = await api().delete("/appointments/100").set(signedInAs());
 
     expect(response.status).toBe(500);
-    expect(response.body).toEqual({ error: "Error deleting appointment" });
+    expect(response.body).toEqual({
+      code: "internal_error",
+      message: "Internal server error",
+    });
   });
 
   it("refuses a request without a token", async () => {
