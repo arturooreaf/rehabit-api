@@ -1,11 +1,14 @@
 import type { Request, Response } from "express";
 import * as emailService from "./email.service";
 import { logger } from "../../common/logger";
+import type { SendEmailInput } from "./types/email.types";
 
-export async function sendEmail(req: Request, res: Response) {
+export async function sendEmail(
+  req: Request<unknown, unknown, SendEmailInput>,
+  res: Response,
+) {
   try {
-    const { to, subject, text } = req.body;
-    const result = await emailService.sendEmail({ to, subject, text });
+    const result = await emailService.sendEmail(req.body);
 
     if (!result) {
       return res.status(502).json({ error: "Could not send email" });

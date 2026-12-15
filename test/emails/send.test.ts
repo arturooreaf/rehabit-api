@@ -6,7 +6,7 @@ jest.mock("../../src/modules/email/infra/resend.client", () =>
 );
 
 import { resendClient } from "../../src/modules/email/infra/resend.client";
-import { api, signedInAs } from "../helpers";
+import { api, invalidInputAt, signedInAs } from "../helpers";
 
 const send = jest.mocked(resendClient.emails.send);
 
@@ -93,27 +93,55 @@ describe("POST /emails", () => {
     expect(response.body).toEqual({ error: "Error sending email" });
   });
 
+  it("trims the fields before sending them", async () => {
+    send.mockResolvedValue(accepted("re_123"));
+
+    await api()
+      .post("/emails")
+      .set(signedInAs())
+      .send({
+        to: ` ${anEmail.to} `,
+        subject: ` ${anEmail.subject}`,
+        text: `${anEmail.text}\n`,
+      });
+
+    expect(send).toHaveBeenCalledWith({
+      from: "Rehabit Test <no-reply@example.com>",
+      ...anEmail,
+    });
+  });
+
+  it("answers 400 with every invalid field when the body is empty", async () => {
+    const response = await api().post("/emails").set(signedInAs()).send({});
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual(invalidInputAt("to", "subject", "text"));
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it.each([
-    ["no body", {}, "Invalid data"],
-    ["a subject that is a number", { ...anEmail, subject: 1 }, "Invalid data"],
-    ["an empty text", { ...anEmail, text: "" }, "Fields cannot be empty"],
+    ["a subject that is a number", { subject: 1 }, "subject"],
+    ["a null text", { text: null }, "text"],
+    ["an empty text", { text: "" }, "text"],
+    ["a subject made of spaces", { subject: "   " }, "subject"],
+    ["a subject of 201 characters", { subject: "s".repeat(201) }, "subject"],
+    ["a text of 10001 characters", { text: "t".repeat(10_001) }, "text"],
+    ["a recipient without @", { to: "not-an-email" }, "to"],
     [
-      "a subject made of spaces",
-      { ...anEmail, subject: "   " },
-      "Fields cannot be empty",
-    ],
-    [
-      "a recipient without @",
-      { ...anEmail, to: "not-an-email" },
-      "Recipient is not a valid email",
+      "two recipients in one string",
+      { to: "a@example.com,b@example.com" },
+      "to",
     ],
   ])(
     "answers 400 for %s, without sending anything",
-    async (_case, body, error) => {
-      const response = await api().post("/emails").set(signedInAs()).send(body);
+    async (_case, change, field) => {
+      const response = await api()
+        .post("/emails")
+        .set(signedInAs())
+        .send({ ...anEmail, ...change });
 
       expect(response.status).toBe(400);
-      expect(response.body).toEqual({ error });
+      expect(response.body).toEqual(invalidInputAt(field));
       expect(send).not.toHaveBeenCalled();
     },
   );

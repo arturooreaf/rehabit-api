@@ -1,12 +1,17 @@
 import { Router } from "express";
 import * as emailController from "./email.controller";
-import validateSendEmail from "./email.validation.middleware";
 import { authMiddleware } from "../../common/middlewares/auth.middleware";
+import { validate } from "../../common/middlewares/validate.middleware";
+import { sendEmailSchema } from "./email.schemas";
 
 const router = Router();
 
 router.use(authMiddleware);
 
-router.post("/", validateSendEmail, emailController.sendEmail); // POST /emails
+router.post(
+  "/",
+  validate({ body: sendEmailSchema }),
+  emailController.sendEmail,
+); // POST /emails
 
 export default router;
