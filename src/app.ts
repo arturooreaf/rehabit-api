@@ -1,5 +1,6 @@
 import express from "express";
 import cookieParser from "cookie-parser";
+import helmet from "helmet";
 import patientRoutes from "./modules/patients/patient.routes";
 import appointmentRoutes from "./modules/appointments/appointment.routes";
 import requestLogger from "./common/middlewares/logger.middleware";
@@ -19,6 +20,8 @@ const app = express();
 // every user would share one limit; with no proxy, trusting X-Forwarded-For
 // would let a client choose its own IP.
 app.set("trust proxy", env.TRUST_PROXY);
+// Telling the world the framework only helps an attacker pick an exploit.
+app.disable("x-powered-by");
 
 // First, so every request gets a trace id: also the ones rejected by the
 // JSON parser and the ones for /docs.
@@ -26,8 +29,22 @@ app.use(requestLogger);
 
 const openapiPath = path.join(__dirname, "../docs/openapi.yaml");
 const openapiDocument = YAML.parse(readFileSync(openapiPath, "utf8"));
-app.use("/docs", swaggerUi.serve, swaggerUi.setup(openapiDocument));
+app.use(
+  "/docs",
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        // Swagger UI is served over plain http in development; upgrading its
+        // scripts to https there would leave a blank page.
+        upgradeInsecureRequests: null,
+      },
+    },
+  }),
+  swaggerUi.serve,
+  swaggerUi.setup(openapiDocument),
+);
 
+app.use(helmet());
 app.use(corsMiddleware);
 app.use(express.json());
 app.use(cookieParser());

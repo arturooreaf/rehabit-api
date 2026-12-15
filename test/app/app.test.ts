@@ -46,6 +46,39 @@ describe("the trace id", () => {
   });
 });
 
+describe("the security headers", () => {
+  it("do not reveal that the API runs on Express", async () => {
+    const response = await api().get("/");
+
+    expect(response.headers["x-powered-by"]).toBeUndefined();
+  });
+
+  it("forbid sniffing and framing on API responses", async () => {
+    const response = await api().get("/this-route-does-not-exist");
+
+    expect(response.headers["x-content-type-options"]).toBe("nosniff");
+    expect(response.headers["x-frame-options"]).toBe("SAMEORIGIN");
+    expect(response.headers["strict-transport-security"]).toContain("max-age=");
+  });
+
+  it("send a strict Content-Security-Policy on API responses", async () => {
+    const response = await api().get("/");
+
+    const policy = response.headers["content-security-policy"];
+    expect(policy).toContain("default-src 'self'");
+    expect(policy).toContain("script-src 'self'");
+    expect(policy).toContain("upgrade-insecure-requests");
+  });
+
+  it("let Swagger UI load over plain http in development", async () => {
+    const response = await api().get("/docs/");
+
+    const policy = response.headers["content-security-policy"];
+    expect(policy).toContain("script-src 'self'");
+    expect(policy).not.toContain("upgrade-insecure-requests");
+  });
+});
+
 describe("an unknown route", () => {
   it("answers 404 route_not_found as JSON", async () => {
     const response = await api().get("/this-route-does-not-exist");
