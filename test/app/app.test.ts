@@ -90,17 +90,40 @@ describe("CORS", () => {
 });
 
 describe("a body that is not valid JSON", () => {
-  it("does not leak the parser error to the client", async () => {
-    const response = await api()
+  const sendBrokenJson = () =>
+    api()
       .post("/auth/login")
       .set("Content-Type", "application/json")
       .send('{"email": "a@example.com",');
 
+  it("answers 400 invalid_json", async () => {
+    const response = await sendBrokenJson();
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({
+      code: "invalid_json",
+      message: "The request body is not valid JSON",
+    });
+  });
+
+  it("does not leak the parser error to the client", async () => {
+    const response = await sendBrokenJson();
+
     expect(JSON.stringify(response.body)).not.toContain("Unexpected");
     expect(response.body).not.toHaveProperty("stack");
   });
+});
 
-  // Found while writing these tests: the error handler answers 500 to every
-  // error, even when the client sent broken JSON (a 400).
-  it.todo("answers 400 instead of 500");
+describe("a body over the 100 kB JSON limit", () => {
+  it("answers 413 payload_too_large", async () => {
+    const response = await api()
+      .post("/auth/login")
+      .send({ email: "a@example.com", password: "x".repeat(101 * 1024) });
+
+    expect(response.status).toBe(413);
+    expect(response.body).toEqual({
+      code: "payload_too_large",
+      message: "The request body is too large",
+    });
+  });
 });

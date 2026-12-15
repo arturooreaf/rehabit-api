@@ -128,6 +128,9 @@ describe("POST /auth/refresh", () => {
       .set(withRefreshCookie(currentToken));
 
     expect(response.status).toBe(500);
-    expect(response.body).toEqual({ error: "Internal server error" });
+    expect(response.body).toEqual({
+      code: "internal_error",
+      message: "Internal server error",
+    });
   });
 });
