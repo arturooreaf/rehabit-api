@@ -21,7 +21,7 @@ import {
   UserView,
 } from "./types/user.types";
 
-import { JWT_SECRET } from "../../common/config/env";
+import { env } from "../../common/config/env";
 
 export async function register(
   input: RegisterUserInput,
@@ -165,7 +165,7 @@ function toUserView(user: User): UserView {
 }
 
 function signAccessToken(userId: number, sessionId: string): string {
-  return jwt.sign({ userId, sessionId }, JWT_SECRET, { expiresIn: "15m" });
+  return jwt.sign({ userId, sessionId }, env.JWT_SECRET, { expiresIn: "15m" });
 }
 
 function refreshTokenExpiry(): Date {

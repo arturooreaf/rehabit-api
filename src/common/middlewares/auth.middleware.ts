@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
-import { JWT_SECRET } from "../config/env";
+import { env } from "../config/env";
 import { logger } from "../logger";
 import { sendError } from "../http/errors";
 
@@ -19,7 +19,7 @@ export function authMiddleware(
   }
 
   try {
-    const payload = jwt.verify(token, JWT_SECRET) as { userId: number };
+    const payload = jwt.verify(token, env.JWT_SECRET) as { userId: number };
     req.user = payload;
     next();
   } catch (error) {

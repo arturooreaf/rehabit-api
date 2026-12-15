@@ -1,8 +1,8 @@
 import cors from "cors";
-import { CORS_ORIGIN } from "../config/env";
+import { env } from "../config/env";
 
 export const corsMiddleware = cors({
-  origin: CORS_ORIGIN.split(","),
+  origin: env.CORS_ORIGIN,
   credentials: true,
   methods: ["GET", "POST", "PATCH", "DELETE"],
 });

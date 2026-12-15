@@ -6,7 +6,7 @@ jest.mock("../../src/modules/auth/infra/repositories/session.repository");
 jest.mock("../../src/modules/patients/infra/repositories/patient.repository");
 
 import jwt from "jsonwebtoken";
-import { JWT_SECRET } from "../../src/common/config/env";
+import { env } from "../../src/common/config/env";
 import { api, bearer, invalidInputAt } from "../helpers";
 import { patients } from "../patients/helpers";
 import { hashRefreshSecret } from "../../src/modules/auth/refresh-token";
@@ -49,7 +49,7 @@ describe("POST /auth/login", () => {
 
     const payload = jwt.verify(
       response.body.token,
-      JWT_SECRET,
+      env.JWT_SECRET,
     ) as jwt.JwtPayload;
     expect(payload.userId).toBe(7);
     expect(payload.sessionId).toBe(SESSION_ID);
