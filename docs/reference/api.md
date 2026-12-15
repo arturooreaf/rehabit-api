@@ -160,8 +160,8 @@ curl -s -b cookies.txt -c cookies.txt -X POST http://localhost:3000/auth/logout
 ## 3. Patients
 
 Every endpoint requires a token. Each user only sees and changes their own
-patients: the list is filtered by the user in the token, and acting on
-another user's patient returns **403 Forbidden**.
+patients: every query filters by the user in the token, and another user's
+patient answers **404**, exactly like one that does not exist.
 
 ### List
 
@@ -189,9 +189,9 @@ curl http://localhost:3000/patients/1 -H "Authorization: Bearer $TOKEN"
 }
 ```
 
-**404** with `{"error":"Patient not found"}` if it does not exist. **400**
-with `{"error":"Id must be a number"}` if the identifier is not numeric.
-**403** if it belongs to another user.
+**404** with `{"error":"Patient not found"}` if it does not exist or belongs
+to another user. **400** with `{"error":"Id must be a number"}` if the
+identifier is not numeric.
 
 ### Create
 
@@ -242,6 +242,8 @@ instead of being overwritten with null.
 
 **400** with `{"error":"Field is empty"}` if the body has none of the three
 fields, and `{"error":"Invalid data"}` if any of them has the wrong type.
+**404** with `{"error":"Patient not found"}` if it does not exist or belongs
+to another user.
 
 ### Delete
 
@@ -250,7 +252,8 @@ curl -i -X DELETE http://localhost:3000/patients/1 \
   -H "Authorization: Bearer $TOKEN"
 ```
 
-**204 No Content** — no body. **404** if it does not exist.
+**204 No Content** — no body. **404** if it does not exist or belongs to
+another user.
 
 Deleting a patient also deletes their appointments, because of the
 `ON DELETE CASCADE` constraint on the foreign key.
@@ -259,7 +262,10 @@ Deleting a patient also deletes their appointments, because of the
 
 ## 4. Appointments
 
-Same structure as patients. Every endpoint requires a token.
+Same structure as patients. Every endpoint requires a token. An appointment
+belongs to whoever owns its patient: the list only has the appointments of
+the user's patients, and another user's appointment answers **404**, like
+one that does not exist.
 
 | Method   | Route               |
 | -------- | ------------------- |
@@ -280,11 +286,14 @@ curl -X POST http://localhost:3000/appointments \
 
 **201 Created**
 
-| Field        | Type               | Required                    |
-| ------------ | ------------------ | --------------------------- |
-| `patient_id` | number             | Yes. The patient must exist |
-| `date`       | ISO 8601 timestamp | Yes                         |
-| `reason`     | string             | No                          |
+| Field        | Type               | Required                  |
+| ------------ | ------------------ | ------------------------- |
+| `patient_id` | number             | Yes. One of your patients |
+| `date`       | ISO 8601 timestamp | Yes                       |
+| `reason`     | string             | No                        |
+
+**404** with `{"error":"Patient not found"}` if the patient does not exist or
+belongs to another user.
 
 **404** with `{"error":"Appointment not found"}` and **400** with
 `{"error":"Id must be a number"}` on the `/:id` routes, as with patients.
@@ -400,8 +409,7 @@ it harder to find real failures.
 | 204  | Successful, no content in the response                  |
 | 400  | Invalid input data                                      |
 | 401  | Not authenticated: token missing, invalid or expired    |
-| 403  | Authenticated, but the resource belongs to someone else |
-| 404  | The resource does not exist                             |
+| 404  | The resource does not exist, or belongs to someone else |
 | 409  | Conflict with the current state                         |
 | 429  | Rate limit exceeded                                     |
 | 500  | Internal error                                          |
@@ -440,12 +448,6 @@ process, since the counter lives in memory.
 ---
 
 ## 8. Known limitations
-
-**Authorization.** Patients are scoped to their owner: the controller
-compares the patient's `owner_id` with the user in the token and returns 403
-when they do not match. Appointments are not: any authenticated user can
-list, read, change or delete any appointment. Fixing it means checking
-ownership of the appointment's patient before acting.
 
 **Input validation.** Only `POST /patients`, `PATCH /patients/:id` and
 `POST /emails` validate the data they receive. The other endpoints, including

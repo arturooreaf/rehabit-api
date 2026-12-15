@@ -1,5 +1,6 @@
 import * as appointmentRepository from "../../src/modules/appointments/infra/repositories/appointment.repository";
 import {
+  countRows,
   insertAppointment,
   insertPatient,
   insertUser,
@@ -11,47 +12,81 @@ import {
 beforeEach(resetDatabase);
 afterAll(() => pool.end());
 
-async function aPatientInTheDatabase() {
+// Laura owns Marta; Pablo is another physio with no patients of his own.
+async function twoPhysiosAndLaurasPatient() {
   const laura = await insertUser();
-  return insertPatient(laura.id);
+  const pablo = await insertUser();
+  const marta = await insertPatient(laura.id);
+  return { laura, pablo, marta };
 }
 
 describe("appointmentRepository.create", () => {
   it("saves the appointment and returns it with a Date", async () => {
-    const marta = await aPatientInTheDatabase();
+    const { laura, marta } = await twoPhysiosAndLaurasPatient();
 
-    const created = await appointmentRepository.create({
-      patient_id: marta.id,
-      date: new Date("2026-12-01T09:30:00.000Z"),
-      reason: "First session",
-    });
+    const created = await appointmentRepository.create(
+      {
+        patient_id: marta.id,
+        date: new Date("2026-12-01T09:30:00.000Z"),
+        reason: "First session",
+      },
+      laura.id,
+    );
 
     expect(created).toMatchObject({
       patient_id: marta.id,
       reason: "First session",
     });
-    expect(created.date).toBeInstanceOf(Date);
+    expect(created?.date).toBeInstanceOf(Date);
   });
 
-  it("rejects an appointment for a patient that does not exist (foreign key)", async () => {
-    const code = await pgErrorCode(
-      appointmentRepository.create({
-        patient_id: 12345,
-        date: new Date("2026-12-01T09:30:00.000Z"),
-      }),
+  it("returns undefined for a patient that does not exist", async () => {
+    const { laura } = await twoPhysiosAndLaurasPatient();
+
+    const created = await appointmentRepository.create(
+      { patient_id: 12345, date: new Date("2026-12-01T09:30:00.000Z") },
+      laura.id,
     );
 
-    expect(code).toBe("23503"); // foreign_key_violation
+    expect(created).toBeUndefined();
+    await expect(countRows("appointments")).resolves.toBe(0);
+  });
+
+  it("returns undefined and saves nothing for another owner's patient", async () => {
+    const { pablo, marta } = await twoPhysiosAndLaurasPatient();
+
+    const created = await appointmentRepository.create(
+      { patient_id: marta.id, date: new Date("2026-12-01T09:30:00.000Z") },
+      pablo.id,
+    );
+
+    expect(created).toBeUndefined();
+    await expect(countRows("appointments")).resolves.toBe(0);
+  });
+
+  it("returns undefined and saves nothing without a patient_id", async () => {
+    const { laura } = await twoPhysiosAndLaurasPatient();
+
+    const created = await appointmentRepository.create(
+      {
+        patient_id: undefined as unknown as number,
+        date: new Date("2026-12-01T09:30:00.000Z"),
+      },
+      laura.id,
+    );
+
+    expect(created).toBeUndefined();
+    await expect(countRows("appointments")).resolves.toBe(0);
   });
 
   it("rejects an appointment without a date (NOT NULL)", async () => {
-    const marta = await aPatientInTheDatabase();
+    const { laura, marta } = await twoPhysiosAndLaurasPatient();
 
     const code = await pgErrorCode(
-      appointmentRepository.create({
-        patient_id: marta.id,
-        date: undefined as unknown as Date,
-      }),
+      appointmentRepository.create(
+        { patient_id: marta.id, date: undefined as unknown as Date },
+        laura.id,
+      ),
     );
 
     expect(code).toBe("23502"); // not_null_violation
@@ -59,63 +94,117 @@ describe("appointmentRepository.create", () => {
 });
 
 describe("appointmentRepository.getAll and getById", () => {
-  it("lists every appointment ordered by id", async () => {
-    const marta = await aPatientInTheDatabase();
+  it("lists only the owner's appointments, ordered by id", async () => {
+    const { laura, pablo, marta } = await twoPhysiosAndLaurasPatient();
+    const jorge = await insertPatient(pablo.id, { name: "Jorge Ruiz" });
     const first = await insertAppointment(marta.id, "2026-12-08T09:30:00.000Z");
+    await insertAppointment(jorge.id);
     const second = await insertAppointment(
       marta.id,
       "2026-12-01T09:30:00.000Z",
     );
 
-    const result = await appointmentRepository.getAll();
+    const result = await appointmentRepository.getAll(laura.id);
 
     expect(result.map((a) => a.id)).toEqual([first.id, second.id]);
   });
 
+  it("lists nothing for an owner whose patients have no appointments", async () => {
+    const { pablo, marta } = await twoPhysiosAndLaurasPatient();
+    await insertAppointment(marta.id);
+
+    await expect(appointmentRepository.getAll(pablo.id)).resolves.toEqual([]);
+  });
+
   it("finds one appointment by id, or undefined", async () => {
-    const marta = await aPatientInTheDatabase();
+    const { laura, marta } = await twoPhysiosAndLaurasPatient();
     const appointment = await insertAppointment(marta.id);
 
     await expect(
-      appointmentRepository.getById(appointment.id),
-    ).resolves.toMatchObject({
+      appointmentRepository.getById(appointment.id, laura.id),
+    ).resolves.toEqual({
       id: appointment.id,
       patient_id: marta.id,
+      date: appointment.date,
+      reason: appointment.reason,
     });
-    await expect(appointmentRepository.getById(12345)).resolves.toBeUndefined();
+    await expect(
+      appointmentRepository.getById(12345, laura.id),
+    ).resolves.toBeUndefined();
+  });
+
+  it("returns undefined for another owner's appointment", async () => {
+    const { pablo, marta } = await twoPhysiosAndLaurasPatient();
+    const appointment = await insertAppointment(marta.id);
+
+    await expect(
+      appointmentRepository.getById(appointment.id, pablo.id),
+    ).resolves.toBeUndefined();
   });
 });
 
 describe("appointmentRepository.update", () => {
   it("changes only the reason and keeps the date", async () => {
-    const marta = await aPatientInTheDatabase();
+    const { laura, marta } = await twoPhysiosAndLaurasPatient();
     const appointment = await insertAppointment(marta.id);
 
-    const updated = await appointmentRepository.update(appointment.id, {
-      reason: "Follow-up",
-    });
+    const updated = await appointmentRepository.update(
+      appointment.id,
+      laura.id,
+      { reason: "Follow-up" },
+    );
 
     expect(updated?.reason).toBe("Follow-up");
     expect(updated?.date).toEqual(appointment.date);
   });
 
   it("returns undefined for an id that does not exist", async () => {
+    const { laura } = await twoPhysiosAndLaurasPatient();
+
     await expect(
-      appointmentRepository.update(12345, { reason: "x" }),
+      appointmentRepository.update(12345, laura.id, { reason: "x" }),
     ).resolves.toBeUndefined();
+  });
+
+  it("does not touch another owner's appointment", async () => {
+    const { pablo, marta } = await twoPhysiosAndLaurasPatient();
+    const appointment = await insertAppointment(marta.id);
+
+    const updated = await appointmentRepository.update(
+      appointment.id,
+      pablo.id,
+      { reason: "Changed by Pablo" },
+    );
+
+    expect(updated).toBeUndefined();
+    const saved = await pool.query(
+      "SELECT reason FROM appointments WHERE id = $1",
+      [appointment.id],
+    );
+    expect(saved.rows[0].reason).toBe(appointment.reason);
   });
 });
 
 describe("appointmentRepository.remove", () => {
   it("answers true when it deletes and false when there was nothing", async () => {
-    const marta = await aPatientInTheDatabase();
+    const { laura, marta } = await twoPhysiosAndLaurasPatient();
     const appointment = await insertAppointment(marta.id);
 
-    await expect(appointmentRepository.remove(appointment.id)).resolves.toBe(
-      true,
-    );
-    await expect(appointmentRepository.remove(appointment.id)).resolves.toBe(
-      false,
-    );
+    await expect(
+      appointmentRepository.remove(appointment.id, laura.id),
+    ).resolves.toBe(true);
+    await expect(
+      appointmentRepository.remove(appointment.id, laura.id),
+    ).resolves.toBe(false);
+  });
+
+  it("answers false and keeps another owner's appointment", async () => {
+    const { pablo, marta } = await twoPhysiosAndLaurasPatient();
+    const appointment = await insertAppointment(marta.id);
+
+    await expect(
+      appointmentRepository.remove(appointment.id, pablo.id),
+    ).resolves.toBe(false);
+    await expect(countRows("appointments")).resolves.toBe(1);
   });
 });

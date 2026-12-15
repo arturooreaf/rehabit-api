@@ -36,7 +36,9 @@ describe("patientRepository.getById", () => {
     const laura = await insertUser();
     const marta = await insertPatient(laura.id);
 
-    await expect(patientRepository.getById(marta.id)).resolves.toEqual({
+    await expect(
+      patientRepository.getById(marta.id, laura.id),
+    ).resolves.toEqual({
       id: marta.id,
       name: "Marta Sánchez",
       age: 42,
@@ -46,7 +48,21 @@ describe("patientRepository.getById", () => {
   });
 
   it("returns undefined for an id that does not exist", async () => {
-    await expect(patientRepository.getById(12345)).resolves.toBeUndefined();
+    const laura = await insertUser();
+
+    await expect(
+      patientRepository.getById(12345, laura.id),
+    ).resolves.toBeUndefined();
+  });
+
+  it("returns undefined for another owner's patient", async () => {
+    const laura = await insertUser();
+    const pablo = await insertUser();
+    const marta = await insertPatient(laura.id);
+
+    await expect(
+      patientRepository.getById(marta.id, pablo.id),
+    ).resolves.toBeUndefined();
   });
 });
 
@@ -94,7 +110,7 @@ describe("patientRepository.update", () => {
     const laura = await insertUser();
     const marta = await insertPatient(laura.id, { name: "Marta", age: 42 });
 
-    const updated = await patientRepository.update(marta.id, {
+    const updated = await patientRepository.update(marta.id, laura.id, {
       diagnosis: "Recovered",
     });
 
@@ -103,14 +119,30 @@ describe("patientRepository.update", () => {
       age: 42,
       diagnosis: "Recovered",
     });
-    const saved = await patientRepository.getById(marta.id);
+    const saved = await patientRepository.getById(marta.id, laura.id);
     expect(saved?.diagnosis).toBe("Recovered");
   });
 
   it("returns undefined for an id that does not exist", async () => {
+    const laura = await insertUser();
+
     await expect(
-      patientRepository.update(12345, { age: 50 }),
+      patientRepository.update(12345, laura.id, { age: 50 }),
     ).resolves.toBeUndefined();
+  });
+
+  it("does not touch another owner's patient", async () => {
+    const laura = await insertUser();
+    const pablo = await insertUser();
+    const marta = await insertPatient(laura.id, { diagnosis: "Low back pain" });
+
+    const updated = await patientRepository.update(marta.id, pablo.id, {
+      diagnosis: "Changed by Pablo",
+    });
+
+    expect(updated).toBeUndefined();
+    const saved = await patientRepository.getById(marta.id, laura.id);
+    expect(saved?.diagnosis).toBe("Low back pain");
   });
 
   // Found while writing these tests: the UPDATE ... RETURNING does not
@@ -123,12 +155,29 @@ describe("patientRepository.remove", () => {
     const laura = await insertUser();
     const marta = await insertPatient(laura.id);
 
-    await expect(patientRepository.remove(marta.id)).resolves.toBe(true);
+    await expect(patientRepository.remove(marta.id, laura.id)).resolves.toBe(
+      true,
+    );
     await expect(countRows("patients")).resolves.toBe(0);
   });
 
   it("answers false for an id that does not exist", async () => {
-    await expect(patientRepository.remove(12345)).resolves.toBe(false);
+    const laura = await insertUser();
+
+    await expect(patientRepository.remove(12345, laura.id)).resolves.toBe(
+      false,
+    );
+  });
+
+  it("answers false and keeps another owner's patient", async () => {
+    const laura = await insertUser();
+    const pablo = await insertUser();
+    const marta = await insertPatient(laura.id);
+
+    await expect(patientRepository.remove(marta.id, pablo.id)).resolves.toBe(
+      false,
+    );
+    await expect(countRows("patients")).resolves.toBe(1);
   });
 
   it("also deletes the patient's appointments (ON DELETE CASCADE)", async () => {
@@ -137,7 +186,7 @@ describe("patientRepository.remove", () => {
     await insertAppointment(marta.id);
     await insertAppointment(marta.id, "2026-12-08T09:30:00.000Z");
 
-    await patientRepository.remove(marta.id);
+    await patientRepository.remove(marta.id, laura.id);
 
     await expect(countRows("appointments")).resolves.toBe(0);
   });
@@ -150,7 +199,10 @@ describe("when a user is deleted", () => {
 
     await pool.query("DELETE FROM users WHERE id = $1", [laura.id]);
 
-    const saved = await patientRepository.getById(marta.id);
-    expect(saved?.owner_id).toBeNull();
+    const saved = await pool.query(
+      "SELECT owner_id FROM patients WHERE id = $1",
+      [marta.id],
+    );
+    expect(saved.rows[0].owner_id).toBeNull();
   });
 });

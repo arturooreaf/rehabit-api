@@ -28,16 +28,11 @@ export async function getPatientById(req: Request, res: Response) {
       return res.status(400).json({ error: "Id must be a number" });
     }
 
-    const patient = await patientService.getPatientById(id);
+    // Another owner's patient answers the same 404 as a missing one, so ids
+    // cannot be probed to learn which patients exist.
+    const patient = await patientService.getPatientById(id, ownerId);
     if (!patient) {
       return res.status(404).json({ error: "Patient not found" });
-    }
-
-    // 403 ERROR: if you are not the patient's owner, block the request
-    if (patient.owner_id !== ownerId) {
-      return res
-        .status(403)
-        .json({ error: "You do not have permission to view this patient" });
     }
 
     res.status(200).json(patient);
@@ -81,23 +76,15 @@ export async function updatePatient(req: Request, res: Response) {
       return res.status(400).json({ error: "Id must be a number" });
     }
 
-    const userExistingPatient = await patientService.getPatientById(id);
-
-    if (!userExistingPatient) {
-      return res.status(404).json({ error: "Patient not found" });
-    }
-    if (userExistingPatient.owner_id !== ownerId) {
-      return res
-        .status(403)
-        .json({ error: "You do not have permission to update this patient" });
-    }
     const { name, age, diagnosis } = req.body;
-
-    const patient = await patientService.updatePatient(id, {
+    const patient = await patientService.updatePatient(id, ownerId, {
       name,
       age,
       diagnosis,
     });
+    if (!patient) {
+      return res.status(404).json({ error: "Patient not found" });
+    }
     res.status(200).json(patient);
   } catch (error) {
     logger.error({ err: error }, "Error updating patient");
@@ -117,16 +104,10 @@ export async function deletePatient(req: Request, res: Response) {
     if (Number.isNaN(id)) {
       return res.status(400).json({ error: "Id must be a number" });
     }
-    const userExistingPatient = await patientService.getPatientById(id);
-    if (!userExistingPatient) {
+    const deleted = await patientService.deletePatient(id, ownerId);
+    if (!deleted) {
       return res.status(404).json({ error: "Patient not found" });
     }
-    if (userExistingPatient.owner_id !== ownerId) {
-      return res
-        .status(403)
-        .json({ error: "You do not have permission to delete this patient" });
-    }
-    await patientService.deletePatient(id);
     res.status(204).send();
   } catch (error) {
     logger.error({ err: error }, "Error deleting patient");

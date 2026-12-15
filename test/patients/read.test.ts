@@ -16,7 +16,7 @@ describe("GET /patients/:id", () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual(marta);
-    expect(patients.getById).toHaveBeenCalledWith(10);
+    expect(patients.getById).toHaveBeenCalledWith(10, DOCTOR_ID);
   });
 
   it("answers 404 when the patient does not exist", async () => {
@@ -28,15 +28,16 @@ describe("GET /patients/:id", () => {
     expect(response.body).toEqual({ error: "Patient not found" });
   });
 
-  it("answers 403 for another doctor's patient, without any of its data", async () => {
-    patients.getById.mockResolvedValue(
-      aPatient({ id: 10, owner_id: OTHER_DOCTOR_ID, name: "Secret Name" }),
-    );
+  it("user B gets 404 reading user A's patient", async () => {
+    patients.getById.mockResolvedValue(undefined);
 
-    const response = await api().get("/patients/10").set(signedInAs(DOCTOR_ID));
+    const response = await api()
+      .get("/patients/10")
+      .set(signedInAs(OTHER_DOCTOR_ID));
 
-    expect(response.status).toBe(403);
-    expect(JSON.stringify(response.body)).not.toContain("Secret Name");
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: "Patient not found" });
+    expect(patients.getById).toHaveBeenCalledWith(10, OTHER_DOCTOR_ID);
   });
 
   it.each(["abc", "ten", "1a"])(

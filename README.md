@@ -140,7 +140,7 @@ Interactive documentation at **`http://localhost:3000/docs`** (source in [`docs/
 | `POST`   | `/patients`         | Yes  | Create a patient                                  |
 | `PATCH`  | `/patients/:id`     | Yes  | Update some fields                                |
 | `DELETE` | `/patients/:id`     | Yes  | Delete a patient                                  |
-| `GET`    | `/appointments`     | Yes  | List appointments                                 |
+| `GET`    | `/appointments`     | Yes  | List your patients' appointments                  |
 | `GET`    | `/appointments/:id` | Yes  | Get an appointment                                |
 | `POST`   | `/appointments`     | Yes  | Create an appointment                             |
 | `PATCH`  | `/appointments/:id` | Yes  | Update some fields                                |
@@ -159,8 +159,8 @@ npm run test:integration   # needs PostgreSQL and .env.test
 
 The suite has two Jest projects:
 
-- **Unit:** the whole HTTP app through Supertest, with the repositories replaced by mocks (`jest.mock`). Each route is checked for its happy path, validation errors (400), missing, expired or forged tokens (401), **ownership rules** (403), missing resources (404) and database failures that must not leak (500). Pure unit tests cover middlewares and services on their own, and the real rate limiters are tested too.
-- **Integration:** the repositories' SQL against a real PostgreSQL database, plus end-to-end flows (register, log in, manage patients, two physios who can't see each other's patients). Every test starts from empty tables, and the suite refuses to run unless the database name ends in `_test`, so it can never wipe development data.
+- **Unit:** the whole HTTP app through Supertest, with the repositories replaced by mocks (`jest.mock`). Each route is checked for its happy path, validation errors (400), missing, expired or forged tokens (401), missing resources and **other users' data** (404) and database failures that must not leak (500). Pure unit tests cover middlewares and services on their own, and the real rate limiters are tested too.
+- **Integration:** the repositories' SQL against a real PostgreSQL database, plus end-to-end flows (register, log in, manage patients, two physios who can't reach each other's patients or appointments). Every test starts from empty tables, and the suite refuses to run unless the database name ends in `_test`, so it can never wipe development data.
 
 Known gaps are written as `it.todo(...)`, so `npm test` lists what is still pending.
 
@@ -220,7 +220,6 @@ sequenceDiagram
 
 ## Roadmap
 
-- Ownership rules for appointments
 - Schema-based input validation and stable `{ code, message }` error bodies
 - Roles and permissions per clinic member
 - Public deployment with live API docs

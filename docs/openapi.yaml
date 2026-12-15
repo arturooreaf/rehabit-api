@@ -276,14 +276,6 @@ paths:
           $ref: "#/components/responses/InvalidId"
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "403":
-          description: The patient belongs to another user
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-              example:
-                error: You do not have permission to view this patient
         "404":
           $ref: "#/components/responses/PatientNotFound"
         "429":
@@ -341,14 +333,6 @@ paths:
                     error: Id must be a number
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "403":
-          description: The patient belongs to another user
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-              example:
-                error: You do not have permission to update this patient
         "404":
           $ref: "#/components/responses/PatientNotFound"
         "429":
@@ -373,14 +357,6 @@ paths:
           $ref: "#/components/responses/InvalidId"
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "403":
-          description: The patient belongs to another user
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-              example:
-                error: You do not have permission to delete this patient
         "404":
           $ref: "#/components/responses/PatientNotFound"
         "429":
@@ -399,6 +375,7 @@ paths:
     get:
       tags: [Appointments]
       summary: List appointments
+      description: Only the appointments of the caller's patients.
       responses:
         "200":
           description: List of appointments
@@ -425,9 +402,13 @@ paths:
       tags: [Appointments]
       summary: Create an appointment
       description: |
-        The body is not validated by the API: a missing field or a
-        `patient_id` that does not exist is rejected by the database and
-        answered with a 500.
+        The patient must belong to the caller; otherwise the answer is 404,
+        the same as for a patient that does not exist. A missing
+        `patient_id` matches no patient, so it answers 404 too.
+
+        The body is not validated by the API yet: a missing `date` or a
+        value of the wrong type is rejected by the database and answered
+        with a 500.
       requestBody:
         required: true
         content:
@@ -443,6 +424,8 @@ paths:
                 $ref: "#/components/schemas/Appointment"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/PatientNotFound"
         "429":
           $ref: "#/components/responses/GeneralTooManyRequests"
         "500":
@@ -692,7 +675,9 @@ components:
                 error: Invalid or expired token
 
     PatientNotFound:
-      description: The patient does not exist
+      description: |
+        The patient does not exist or belongs to another user. Both answer
+        the same, so ids cannot be probed.
       content:
         application/json:
           schema:
@@ -701,7 +686,9 @@ components:
             error: Patient not found
 
     AppointmentNotFound:
-      description: The appointment does not exist
+      description: |
+        The appointment does not exist or its patient belongs to another
+        user. Both answer the same, so ids cannot be probed.
       content:
         application/json:
           schema:

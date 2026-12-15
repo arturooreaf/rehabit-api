@@ -9,7 +9,6 @@ import { patients } from "./helpers";
 
 describe("PATCH /patients/:id", () => {
   it("updates the patient and answers 200 with it", async () => {
-    patients.getById.mockResolvedValue(aPatient({ id: 10 }));
     const updated = aPatient({ id: 10, diagnosis: "Recovered" });
     patients.update.mockResolvedValue(updated);
 
@@ -23,7 +22,6 @@ describe("PATCH /patients/:id", () => {
   });
 
   it("only sends the fields it knows to the database", async () => {
-    patients.getById.mockResolvedValue(aPatient({ id: 10 }));
     patients.update.mockResolvedValue(aPatient({ id: 10 }));
 
     await api()
@@ -31,13 +29,13 @@ describe("PATCH /patients/:id", () => {
       .set(signedInAs())
       .send({ diagnosis: "Recovered", owner_id: OTHER_DOCTOR_ID, id: 99 });
 
-    expect(patients.update).toHaveBeenCalledWith(10, {
+    expect(patients.update).toHaveBeenCalledWith(10, DOCTOR_ID, {
       diagnosis: "Recovered",
     });
   });
 
-  it("answers 404 when the patient does not exist, without updating", async () => {
-    patients.getById.mockResolvedValue(undefined);
+  it("answers 404 when the patient does not exist", async () => {
+    patients.update.mockResolvedValue(undefined);
 
     const response = await api()
       .patch("/patients/999")
@@ -45,21 +43,22 @@ describe("PATCH /patients/:id", () => {
       .send({ age: 43 });
 
     expect(response.status).toBe(404);
-    expect(patients.update).not.toHaveBeenCalled();
+    expect(response.body).toEqual({ error: "Patient not found" });
   });
 
-  it("answers 403 for another doctor's patient, without updating", async () => {
-    patients.getById.mockResolvedValue(
-      aPatient({ id: 10, owner_id: OTHER_DOCTOR_ID }),
-    );
+  it("user B gets 404 updating user A's patient", async () => {
+    patients.update.mockResolvedValue(undefined);
 
     const response = await api()
       .patch("/patients/10")
-      .set(signedInAs(DOCTOR_ID))
+      .set(signedInAs(OTHER_DOCTOR_ID))
       .send({ diagnosis: "Recovered" });
 
-    expect(response.status).toBe(403);
-    expect(patients.update).not.toHaveBeenCalled();
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ error: "Patient not found" });
+    expect(patients.update).toHaveBeenCalledWith(10, OTHER_DOCTOR_ID, {
+      diagnosis: "Recovered",
+    });
   });
 
   it("answers 400 when there is nothing to update", async () => {
@@ -70,7 +69,7 @@ describe("PATCH /patients/:id", () => {
 
     expect(response.status).toBe(400);
     expect(response.body).toEqual({ error: "Field is empty" });
-    expect(patients.getById).not.toHaveBeenCalled();
+    expect(patients.update).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -95,11 +94,10 @@ describe("PATCH /patients/:id", () => {
       .send({ age: 43 });
 
     expect(response.status).toBe(400);
-    expect(patients.getById).not.toHaveBeenCalled();
+    expect(patients.update).not.toHaveBeenCalled();
   });
 
   it("answers 500 without leaking the database error", async () => {
-    patients.getById.mockResolvedValue(aPatient({ id: 10 }));
     patients.update.mockRejectedValue(new Error("deadlock detected"));
 
     const response = await api()
