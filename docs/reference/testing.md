@@ -130,7 +130,7 @@ curl http://localhost:3000/
 curl -i http://localhost:3000/patients
 ```
 
-`401 Unauthorized` · `{"error":"Token not provided"}`
+`401 Unauthorized` · `{"code":"not_authenticated","message":"Token not provided"}`
 
 ---
 
@@ -144,7 +144,7 @@ curl -X POST http://localhost:3000/auth/register \
 
 `201` with `id`, `email` and `name`. No `password_hash`.
 
-If the email already exists: `409` · `{"error":"Email is already registered"}`.
+If the email already exists: `409` · `{"code":"email_taken","message":"Email is already registered"}`.
 
 ---
 
@@ -212,7 +212,7 @@ curl -i -X POST http://localhost:3000/patients \
   -d '{"name":"Ana","age":"thirty-four"}'
 ```
 
-`400` · `{"error":"Invalid input","details":[{"path":"age","message":"Invalid input: expected number, received string"}]}`
+`400` · `{"code":"invalid_input","message":"Invalid input","details":[{"path":"age","message":"Invalid input: expected number, received string"}]}`
 
 ---
 
@@ -235,13 +235,13 @@ curl -X PATCH http://localhost:3000/patients/1 \
 curl -i http://localhost:3000/patients/99999 -H "Authorization: Bearer $TOKEN"
 ```
 
-`404` · `{"error":"Patient not found"}`
+`404` · `{"code":"patient_not_found","message":"Patient not found"}`
 
 ```bash
 curl -i http://localhost:3000/patients/abc -H "Authorization: Bearer $TOKEN"
 ```
 
-`400` · `{"error":"Invalid input","details":[{"path":"id","message":"Must be a positive whole number"}]}`. The same for `0`, `-3`, `1.5` or `0x10`.
+`400` · `{"code":"invalid_input","message":"Invalid input","details":[{"path":"id","message":"Must be a positive whole number"}]}`. The same for `0`, `-3`, `1.5` or `0x10`.
 
 ---
 
@@ -251,7 +251,7 @@ curl -i http://localhost:3000/patients/abc -H "Authorization: Bearer $TOKEN"
 curl -i http://localhost:3000/patients -H "Authorization: Bearer garbage"
 ```
 
-`401` · `{"error":"Invalid or expired token"}`
+`401` · `{"code":"invalid_token","message":"Invalid or expired token"}`
 
 In the logs it shows up as `WARN`, not as `ERROR`.
 
