@@ -5,9 +5,6 @@ import {
   UpdateAppointment,
 } from "../../types/appointment.types";
 
-// Appointments have no owner column: ownership comes from their patient, so
-// every query reaches patients.owner_id through the patient_id join.
-
 export async function getAll(ownerId: number): Promise<Appointment[]> {
   const result = await pool.query(
     `SELECT a.id, a.patient_id, a.date, a.reason
@@ -34,9 +31,6 @@ export async function getById(
   return result.rows[0] as Appointment | undefined;
 }
 
-// Returns undefined when the patient is missing or belongs to someone else.
-// Checking and inserting in one statement leaves no gap for the patient to
-// change owner in between.
 export async function create(
   data: CreateAppointment,
   ownerId: number,

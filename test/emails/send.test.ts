@@ -16,7 +16,6 @@ const anEmail = {
   text: "See you on Monday at 9:30.",
 };
 
-// What Resend answers when it accepts or rejects an email.
 const accepted = (id: string) =>
   ({ data: { id }, error: null, headers: null }) as Awaited<
     ReturnType<typeof send>

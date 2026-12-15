@@ -7,8 +7,6 @@ import request from "supertest";
 import { z } from "zod";
 import { validate } from "../../src/common/middlewares/validate.middleware";
 
-// A pure unit test: the middleware alone, with hand-made req, res and next.
-// The fake request stands in for whatever Request type the handler expects.
 function fakeRequest<R = Request>(parts: { params?: unknown; body?: unknown }) {
   return { params: {}, ...parts } as unknown as R;
 }

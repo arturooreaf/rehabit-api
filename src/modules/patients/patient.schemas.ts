@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-// Lengths match the varchar(100) columns of the patients table.
 const nameSchema = z.string().trim().min(1).max(100);
 const ageSchema = z.number().int().min(0).max(130);
 const diagnosisSchema = z.string().trim().min(1).max(100);

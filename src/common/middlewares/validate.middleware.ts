@@ -12,8 +12,6 @@ interface ValidationIssue {
   message: string;
 }
 
-// The handler is typed with the schemas' output, so a route does not compile
-// when its controller expects input the schemas do not produce.
 export function validate<
   Params = Request["params"],
   Body = unknown,
@@ -36,8 +34,6 @@ export function validate<
     if (schemas.body) {
       const parsed = schemas.body.safeParse(req.body);
       if (parsed.success) {
-        // Downstream code only ever sees the parsed copy: trimmed, coerced,
-        // and without the fields the schema does not know.
         req.body = parsed.data;
       } else {
         details.push(...toValidationIssues(parsed.error));
@@ -47,8 +43,6 @@ export function validate<
     if (schemas.query) {
       const parsed = schemas.query.safeParse(req.query);
       if (parsed.success) {
-        // Express 5 defines req.query as a getter without a setter, so a plain
-        // assignment throws; an own property on this request shadows it.
         Object.defineProperty(req, "query", {
           value: parsed.data,
           writable: true,
@@ -68,8 +62,6 @@ export function validate<
   };
 }
 
-// Only the path and zod's message go out: never the rejected value, which
-// could be a password.
 function toValidationIssues(error: z.ZodError): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
   for (const issue of error.issues) {

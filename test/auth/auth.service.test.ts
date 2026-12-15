@@ -12,9 +12,6 @@ import {
   users,
 } from "./helpers";
 
-// A unit test of the service alone: no HTTP, no Express, no database.
-// Only the repository is fake (a mock).
-
 describe("authService.register", () => {
   it("answers null and saves nothing when the email exists", async () => {
     givenUsers(aUser({ email: "laura.fisio@example.com" }));

@@ -57,7 +57,6 @@ export async function createAppointment(
       req.body,
       ownerId,
     );
-    // Another owner's patient answers the same 404 as a missing one.
     if (!newAppointment) {
       return res.status(404).json({ error: "Patient not found" });
     }

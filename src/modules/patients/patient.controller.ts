@@ -29,8 +29,6 @@ export async function getPatientById(req: Request<IdParams>, res: Response) {
     }
 
     const { id } = req.params;
-    // Another owner's patient answers the same 404 as a missing one, so ids
-    // cannot be probed to learn which patients exist.
     const patient = await patientService.getPatientById(id, ownerId);
     if (!patient) {
       return res.status(404).json({ error: "Patient not found" });

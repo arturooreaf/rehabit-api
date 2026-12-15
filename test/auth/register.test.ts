@@ -14,7 +14,6 @@ const newPhysio = {
   name: "Laura Gómez",
 };
 
-// The repository returns what it was given, with an id: like the real INSERT.
 function givenTheDatabaseSavesUsers() {
   users.create.mockImplementation(async (data) => ({ id: 1, ...data }));
 }
@@ -177,7 +176,6 @@ describe("POST /auth/register", () => {
     ["a null password", { password: null }, "password"],
     ["a password of 7 characters", { password: "a".repeat(7) }, "password"],
     ["a password of 73 bytes", { password: "a".repeat(73) }, "password"],
-    // 37 characters, but "ñ" takes 2 bytes: 74 bytes for bcrypt.
     [
       "a password over 72 bytes in UTF-8",
       { password: "ñ".repeat(37) },
