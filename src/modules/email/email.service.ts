@@ -4,13 +4,13 @@ import { logger } from "../../common/logger";
 import { SendEmailInput, SendEmailResult } from "./types/email.types";
 
 export async function sendEmail(
-  data: SendEmailInput,
+  input: SendEmailInput,
 ): Promise<SendEmailResult> {
   const { data: sent, error } = await resendClient.emails.send({
     from: RESEND_FROM,
-    to: data.to,
-    subject: data.subject,
-    text: data.text,
+    to: input.to,
+    subject: input.subject,
+    text: input.text,
   });
 
   if (error || !sent) {
