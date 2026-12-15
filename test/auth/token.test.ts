@@ -36,7 +36,10 @@ describe("the token on protected routes", () => {
     const response = await api().get("/patients");
 
     expect(response.status).toBe(401);
-    expect(response.body).toEqual({ error: "Token not provided" });
+    expect(response.body).toEqual({
+      code: "not_authenticated",
+      message: "Token not provided",
+    });
   });
 
   it.each([
@@ -48,6 +51,7 @@ describe("the token on protected routes", () => {
     const response = await api().get("/patients").set("Authorization", header);
 
     expect(response.status).toBe(401);
+    expect(response.body.code).toBe("not_authenticated");
     expect(patients.getAll).not.toHaveBeenCalled();
   });
 
@@ -62,7 +66,10 @@ describe("the token on protected routes", () => {
       .set("Authorization", `Bearer ${token}`);
 
     expect(response.status).toBe(401);
-    expect(response.body).toEqual({ error: "Invalid or expired token" });
+    expect(response.body).toEqual({
+      code: "invalid_token",
+      message: "Invalid or expired token",
+    });
     expect(patients.getAll).not.toHaveBeenCalled();
   });
 
@@ -77,6 +84,7 @@ describe("the token on protected routes", () => {
       .set("Authorization", `Bearer ${header}.${forgedPayload}.${signature}`);
 
     expect(response.status).toBe(401);
+    expect(response.body.code).toBe("invalid_token");
     expect(patients.getAll).not.toHaveBeenCalled();
   });
 });
