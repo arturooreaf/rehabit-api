@@ -38,7 +38,8 @@ describe("login and register attempts", () => {
 
     expect(sixth.status).toBe(429);
     expect(sixth.body).toEqual({
-      error: "Too many attempts. Please try again in 15 minutes.",
+      code: "too_many_requests",
+      message: "Too many attempts. Please try again in 15 minutes.",
     });
   });
 
@@ -86,7 +87,8 @@ describe("the general limit", () => {
 
     expect(extra.status).toBe(429);
     expect(extra.body).toEqual({
-      error: "Too many requests. Please try again later.",
+      code: "too_many_requests",
+      message: "Too many requests. Please try again later.",
     });
   });
 
