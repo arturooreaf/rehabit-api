@@ -1,7 +1,6 @@
 import rateLimit from "express-rate-limit";
 import type { ErrorBody } from "../http/errors";
 
-// Strict: only for login and register
 export const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 5,
@@ -11,10 +10,9 @@ export const authLimiter = rateLimit({
   } satisfies ErrorBody,
   standardHeaders: true,
   legacyHeaders: false,
-  skipSuccessfulRequests: true, // Only failed attempts count
+  skipSuccessfulRequests: true,
 });
 
-// General: for the rest of the API
 export const generalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 100,

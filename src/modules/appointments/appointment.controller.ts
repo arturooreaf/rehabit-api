@@ -48,7 +48,6 @@ export async function createAppointment(
     return sendError(res, 401, "not_authenticated", "Not authenticated");
   }
   const result = await appointmentService.createAppointment(req.body, ownerId);
-  // Another owner's patient answers the same 404 as a missing one.
   if (result.outcome === "patient_not_found") {
     return sendError(res, 404, "patient_not_found", "Patient not found");
   }

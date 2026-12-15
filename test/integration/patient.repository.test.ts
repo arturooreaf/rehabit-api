@@ -101,7 +101,7 @@ describe("patientRepository.create", () => {
 
     await expect(
       patientRepository.create({ name: "x".repeat(101), age: 42 }, laura.id),
-    ).rejects.toMatchObject({ code: "22001" }); // string_data_right_truncation
+    ).rejects.toMatchObject({ code: "22001" });
   });
 });
 
@@ -145,8 +145,6 @@ describe("patientRepository.update", () => {
     expect(saved?.diagnosis).toBe("Low back pain");
   });
 
-  // Found while writing these tests: the UPDATE ... RETURNING does not
-  // return owner_id, so PATCH /patients/:id answers without it.
   it.todo("returns the updated patient with its owner_id");
 });
 

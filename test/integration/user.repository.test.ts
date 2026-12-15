@@ -34,7 +34,7 @@ describe("userRepository", () => {
       }),
     );
 
-    expect(code).toBe("23505"); // unique_violation
+    expect(code).toBe("23505");
   });
 
   it("treats a SQL injection attempt as a plain email ($1 parameters)", async () => {
@@ -56,7 +56,7 @@ describe("userRepository", () => {
       }),
     );
 
-    expect(code).toBe("23505"); // unique_violation
+    expect(code).toBe("23505");
   });
 
   it("finds a user whatever the case of the email", async () => {

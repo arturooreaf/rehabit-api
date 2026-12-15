@@ -44,8 +44,6 @@ export async function register(
       name: data.name,
     });
   } catch (error) {
-    // Two registrations of the same email can both pass findByEmail; the
-    // unique index lets only one INSERT through.
     if (isUniqueViolation(error)) {
       logger.warn(
         { email: data.email },

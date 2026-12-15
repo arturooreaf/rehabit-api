@@ -2,8 +2,6 @@ import { pool } from "../../src/database/pool";
 import * as appointmentRepository from "../../src/modules/appointments/infra/repositories/appointment.repository";
 import { DOCTOR_ID } from "../builders";
 
-// The integration tests prove isolation against a real database; these make
-// the owner filter fail fast if a query ever loses it.
 function spyOnPoolQuery() {
   return jest
     .spyOn(pool, "query")

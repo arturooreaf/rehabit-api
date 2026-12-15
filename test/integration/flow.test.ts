@@ -5,9 +5,6 @@ jest.mock("../../src/common/middlewares/rateLimit.middleware", () =>
 import { api, bearer } from "../helpers";
 import { countRows, pool, resetDatabase } from "./db";
 
-// The whole stack for real: HTTP -> routes -> controllers -> services ->
-// repositories -> PostgreSQL. Nothing is mocked except the rate limiters.
-
 beforeEach(resetDatabase);
 afterAll(() => pool.end());
 
@@ -78,9 +75,6 @@ describe("a physio's day", () => {
     });
   });
 
-  // Found while writing these tests: appointments.date is a `timestamp`
-  // WITHOUT time zone. 09:30Z comes back as 08:30Z on a Mac in Madrid
-  // (and as 09:30Z in CI, which runs in UTC). Needs a timestamptz migration.
   it.todo(
     "keeps the exact time the client booked, whatever the server's time zone",
   );
