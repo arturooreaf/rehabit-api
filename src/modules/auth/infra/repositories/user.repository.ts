@@ -1,10 +1,15 @@
 import { pool } from "../../../../database/pool";
 import { CreateUserInput, User } from "../../types/user.types";
 
+// lower(email) matches the unique index, and finds accounts stored with
+// capitals before emails were lowercased on the way in.
 export async function findByEmail(email: string): Promise<User | undefined> {
-  const result = await pool.query("SELECT * FROM users WHERE email = $1", [
-    email,
-  ]);
+  const result = await pool.query(
+    `SELECT id, email, password_hash, name
+     FROM users
+     WHERE lower(email) = lower($1)`,
+    [email],
+  );
   return result.rows[0] as User | undefined;
 }
 
