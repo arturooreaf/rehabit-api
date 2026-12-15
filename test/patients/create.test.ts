@@ -164,7 +164,10 @@ describe("POST /patients", () => {
       .send(validBody);
 
     expect(response.status).toBe(500);
-    expect(response.body).toEqual({ error: "Error creating patient" });
+    expect(response.body).toEqual({
+      code: "internal_error",
+      message: "Internal server error",
+    });
   });
 
   it("refuses a request without a token", async () => {

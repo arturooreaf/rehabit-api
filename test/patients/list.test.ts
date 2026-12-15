@@ -53,7 +53,10 @@ describe("GET /patients", () => {
     const response = await api().get("/patients").set(signedInAs());
 
     expect(response.status).toBe(500);
-    expect(response.body).toEqual({ error: "Server error" });
+    expect(response.body).toEqual({
+      code: "internal_error",
+      message: "Internal server error",
+    });
     expect(JSON.stringify(response.body)).not.toContain("10.0.0.7");
   });
 

@@ -3,7 +3,10 @@ import { logger } from "../../common/logger";
 import {
   Patient,
   CreatePatientInput,
+  DeletePatientResult,
+  GetPatientResult,
   UpdatePatientInput,
+  UpdatePatientResult,
 } from "./types/patient.types";
 
 export async function listPatients(owner_Id: number): Promise<Patient[]> {
@@ -15,14 +18,14 @@ export async function listPatients(owner_Id: number): Promise<Patient[]> {
 export async function getPatientById(
   id: number,
   ownerId: number,
-): Promise<Patient | undefined> {
+): Promise<GetPatientResult> {
   const patient = await patientData.getById(id, ownerId);
   if (!patient) {
     logger.debug({ patientId: id, ownerId }, "Patient not found");
-    return undefined;
+    return { outcome: "not_found" };
   }
   logger.debug({ patientId: id }, "Patient retrieved");
-  return patient;
+  return { outcome: "found", patient };
 }
 
 export async function createPatient(
@@ -38,31 +41,31 @@ export async function updatePatient(
   id: number,
   ownerId: number,
   data: UpdatePatientInput,
-): Promise<Patient | undefined> {
+): Promise<UpdatePatientResult> {
   const patient = await patientData.update(id, ownerId, data);
   if (!patient) {
     logger.warn(
       { patientId: id, ownerId },
       "Update failed: patient not found for this owner",
     );
-    return undefined;
+    return { outcome: "not_found" };
   }
   logger.info({ patientId: id, fields: Object.keys(data) }, "Patient updated");
-  return patient;
+  return { outcome: "updated", patient };
 }
 
 export async function deletePatient(
   id: number,
   ownerId: number,
-): Promise<boolean> {
+): Promise<DeletePatientResult> {
   const deleted = await patientData.remove(id, ownerId);
   if (!deleted) {
     logger.warn(
       { patientId: id, ownerId },
       "Delete failed: patient not found for this owner",
     );
-    return false;
+    return { outcome: "not_found" };
   }
   logger.info({ patientId: id }, "Patient deleted");
-  return true;
+  return { outcome: "deleted" };
 }
