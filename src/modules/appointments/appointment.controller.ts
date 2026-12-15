@@ -1,6 +1,11 @@
 import type { Request, Response } from "express";
 import * as appointmentService from "./appointment.service";
 import { logger } from "../../common/logger";
+import type { IdParams } from "../../common/id.schema";
+import type {
+  CreateAppointment,
+  UpdateAppointment,
+} from "./types/appointment.types";
 
 export async function getAppointments(req: Request, res: Response) {
   try {
@@ -16,18 +21,17 @@ export async function getAppointments(req: Request, res: Response) {
   }
 }
 
-export async function getAppointmentById(req: Request, res: Response) {
+export async function getAppointmentById(
+  req: Request<IdParams>,
+  res: Response,
+) {
   try {
     const ownerId = req.user?.userId;
     if (!ownerId) {
       return res.status(401).json({ error: "Not authenticated" });
     }
-    const id = Number(req.params.id);
-    if (Number.isNaN(id)) {
-      return res.status(400).json({ error: "Id must be a number" });
-    }
     const appointment = await appointmentService.getAppointmentById(
-      id,
+      req.params.id,
       ownerId,
     );
     if (!appointment) {
@@ -40,18 +44,19 @@ export async function getAppointmentById(req: Request, res: Response) {
   }
 }
 
-export async function createAppointment(req: Request, res: Response) {
+export async function createAppointment(
+  req: Request<unknown, unknown, CreateAppointment>,
+  res: Response,
+) {
   try {
     const ownerId = req.user?.userId;
     if (!ownerId) {
       return res.status(401).json({ error: "Not authenticated" });
     }
-    const { patient_id, date, reason } = req.body;
     const newAppointment = await appointmentService.createAppointment(
-      { patient_id, date, reason },
+      req.body,
       ownerId,
     );
-    // Another owner's patient answers the same 404 as a missing one.
     if (!newAppointment) {
       return res.status(404).json({ error: "Patient not found" });
     }
@@ -62,18 +67,17 @@ export async function createAppointment(req: Request, res: Response) {
   }
 }
 
-export async function updateAppointment(req: Request, res: Response) {
+export async function updateAppointment(
+  req: Request<IdParams, unknown, UpdateAppointment>,
+  res: Response,
+) {
   try {
     const ownerId = req.user?.userId;
     if (!ownerId) {
       return res.status(401).json({ error: "Not authenticated" });
     }
-    const id = Number(req.params.id);
-    if (Number.isNaN(id)) {
-      return res.status(400).json({ error: "Id must be a number" });
-    }
     const updated = await appointmentService.updateAppointment(
-      id,
+      req.params.id,
       ownerId,
       req.body,
     );
@@ -87,17 +91,16 @@ export async function updateAppointment(req: Request, res: Response) {
   }
 }
 
-export async function deleteAppointment(req: Request, res: Response) {
+export async function deleteAppointment(req: Request<IdParams>, res: Response) {
   try {
     const ownerId = req.user?.userId;
     if (!ownerId) {
       return res.status(401).json({ error: "Not authenticated" });
     }
-    const id = Number(req.params.id);
-    if (Number.isNaN(id)) {
-      return res.status(400).json({ error: "Id must be a number" });
-    }
-    const deleted = await appointmentService.deleteAppointment(id, ownerId);
+    const deleted = await appointmentService.deleteAppointment(
+      req.params.id,
+      ownerId,
+    );
     if (!deleted) {
       return res.status(404).json({ error: "Appointment not found" });
     }

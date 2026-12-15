@@ -5,7 +5,13 @@ jest.mock(
   "../../src/modules/appointments/infra/repositories/appointment.repository",
 );
 
-import { api, DOCTOR_ID, OTHER_DOCTOR_ID, signedInAs } from "../helpers";
+import {
+  api,
+  DOCTOR_ID,
+  invalidInputAt,
+  OTHER_DOCTOR_ID,
+  signedInAs,
+} from "../helpers";
 import { anAppointment } from "../builders";
 import { appointments, asJson } from "./helpers";
 
@@ -53,13 +59,64 @@ describe("PATCH /appointments/:id", () => {
     });
   });
 
-  it("answers 400 for an id that is not a number", async () => {
+  it("moves the appointment to a new date", async () => {
+    appointments.update.mockResolvedValue(anAppointment());
+
     const response = await api()
-      .patch("/appointments/abc")
+      .patch("/appointments/100")
       .set(signedInAs())
-      .send({ reason: "Follow-up" });
+      .send({ date: "2026-12-02T10:00:00.000Z" });
+
+    expect(response.status).toBe(200);
+    expect(appointments.update).toHaveBeenCalledWith(100, DOCTOR_ID, {
+      date: "2026-12-02T10:00:00.000Z",
+    });
+  });
+
+  it.each(["abc", "0", "-1", "1.5", "0x10"])(
+    "answers 400 for the id %p, without updating anything",
+    async (id) => {
+      const response = await api()
+        .patch(`/appointments/${id}`)
+        .set(signedInAs())
+        .send({ reason: "Follow-up" });
+
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual(invalidInputAt("id"));
+      expect(appointments.update).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["an empty body", {}],
+    ["only fields it does not know", { patient_id: 11, status: "paid" }],
+  ])(
+    "answers 400 for %s, as there is nothing to update",
+    async (_case, body) => {
+      const response = await api()
+        .patch("/appointments/100")
+        .set(signedInAs())
+        .send(body);
+
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual(invalidInputAt(""));
+      expect(appointments.update).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["a date that is not a date", { date: "not a date" }, "date"],
+    ["a null date", { date: null }, "date"],
+    ["a reason made only of spaces", { reason: "  " }, "reason"],
+    ["a reason of 256 characters", { reason: "r".repeat(256) }, "reason"],
+  ])("answers 400 for %s", async (_case, body, field) => {
+    const response = await api()
+      .patch("/appointments/100")
+      .set(signedInAs())
+      .send(body);
 
     expect(response.status).toBe(400);
+    expect(response.body).toEqual(invalidInputAt(field));
     expect(appointments.update).not.toHaveBeenCalled();
   });
 
@@ -69,13 +126,11 @@ describe("PATCH /appointments/:id", () => {
     const response = await api()
       .patch("/appointments/100")
       .set(signedInAs())
-      .send({ date: "not a date" });
+      .send({ reason: "Follow-up" });
 
     expect(response.status).toBe(500);
     expect(response.body).toEqual({ error: "Error updating appointment" });
   });
-
-  it.todo("answers 400 when the body has neither date nor reason");
 
   it("refuses a request without a token", async () => {
     const response = await api()

@@ -3,7 +3,13 @@ jest.mock("../../src/common/middlewares/rateLimit.middleware", () =>
 );
 jest.mock("../../src/modules/patients/infra/repositories/patient.repository");
 
-import { api, DOCTOR_ID, OTHER_DOCTOR_ID, signedInAs } from "../helpers";
+import {
+  api,
+  DOCTOR_ID,
+  invalidInputAt,
+  OTHER_DOCTOR_ID,
+  signedInAs,
+} from "../helpers";
 import { aPatient } from "../builders";
 import { patients } from "./helpers";
 
@@ -40,21 +46,15 @@ describe("GET /patients/:id", () => {
     expect(patients.getById).toHaveBeenCalledWith(10, OTHER_DOCTOR_ID);
   });
 
-  it.each(["abc", "ten", "1a"])(
+  it.each(["abc", "1a", "0", "-3", "1.5", "0x10", "1e3", "2147483648"])(
     "answers 400 for the id %p, without asking the database",
     async (id) => {
       const response = await api().get(`/patients/${id}`).set(signedInAs());
 
       expect(response.status).toBe(400);
-      expect(response.body).toEqual({ error: "Id must be a number" });
+      expect(response.body).toEqual(invalidInputAt("id"));
       expect(patients.getById).not.toHaveBeenCalled();
     },
-  );
-
-  // Found while writing these tests: Number("1.5") and Number("0x10") are
-  // not NaN, so these ids reach the database.
-  it.todo(
-    "answers 400 for an id that is not a positive whole number (1.5, 0x10, -3)",
   );
 
   it("answers 500 without leaking the database error", async () => {

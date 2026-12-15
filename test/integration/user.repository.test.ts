@@ -34,7 +34,7 @@ describe("userRepository", () => {
       }),
     );
 
-    expect(code).toBe("23505"); // unique_violation
+    expect(code).toBe("23505");
   });
 
   it("treats a SQL injection attempt as a plain email ($1 parameters)", async () => {
@@ -45,7 +45,25 @@ describe("userRepository", () => {
     ).resolves.toBeUndefined();
   });
 
-  // Found while writing these tests: "Laura@example.com" and
-  // "laura@example.com" are two different accounts today.
-  it.todo("treats emails case-insensitively (one account per real address)");
+  it("rejects a second user whose email only differs in case", async () => {
+    await insertUser({ email: "laura.fisio@example.com" });
+
+    const code = await pgErrorCode(
+      userRepository.create({
+        email: "Laura.Fisio@Example.com",
+        password_hash: "hash",
+        name: "Someone Else",
+      }),
+    );
+
+    expect(code).toBe("23505");
+  });
+
+  it("finds a user whatever the case of the email", async () => {
+    const laura = await insertUser({ email: "Laura.Fisio@Example.com" });
+
+    await expect(
+      userRepository.findByEmail("laura.fisio@example.com"),
+    ).resolves.toEqual(laura);
+  });
 });

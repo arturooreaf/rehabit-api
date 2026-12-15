@@ -5,9 +5,6 @@ jest.mock("../../src/common/middlewares/rateLimit.middleware", () =>
 import { api, bearer } from "../helpers";
 import { countRows, pool, resetDatabase } from "./db";
 
-// The whole stack for real: HTTP -> routes -> controllers -> services ->
-// repositories -> PostgreSQL. Nothing is mocked except the rate limiters.
-
 beforeEach(resetDatabase);
 afterAll(() => pool.end());
 
@@ -78,9 +75,6 @@ describe("a physio's day", () => {
     });
   });
 
-  // Found while writing these tests: appointments.date is a `timestamp`
-  // WITHOUT time zone. 09:30Z comes back as 08:30Z on a Mac in Madrid
-  // (and as 09:30Z in CI, which runs in UTC). Needs a timestamptz migration.
   it.todo(
     "keeps the exact time the client booked, whatever the server's time zone",
   );
@@ -91,6 +85,24 @@ describe("a physio's day", () => {
     const result = await pool.query("SELECT password_hash FROM users");
 
     expect(result.rows[0].password_hash).toMatch(/^\$2[aby]\$10\$/);
+  });
+});
+
+describe("two registrations of the same email at once", () => {
+  it("create one account and answer 409 to the other", async () => {
+    const register = (email: string) =>
+      api()
+        .post("/auth/register")
+        .send({ email, password: "Physio-Test-2026!", name: "Laura Gómez" });
+
+    const responses = await Promise.all([
+      register("laura.fisio@example.com"),
+      register("LAURA.FISIO@example.com"),
+    ]);
+
+    const statuses = responses.map((response) => response.status).sort();
+    expect(statuses).toEqual([201, 409]);
+    await expect(countRows("users")).resolves.toBe(1);
   });
 });
 

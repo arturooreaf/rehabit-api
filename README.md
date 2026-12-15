@@ -173,6 +173,7 @@ Locally, the integration tests read `DATABASE_URL` from `.env.test`, for example
 - **Refresh tokens stored only as SHA-256 hashes**, compared in constant time, and sent in an `httpOnly`, `SameSite` cookie scoped to `/auth`.
 - **Parameterized queries** (`$1`, `$2`) everywhere, so input is never interpreted as SQL.
 - **Rate limiting** on authentication endpoints against brute force.
+- **Every input validated with zod** before it reaches a service: types, lengths matching the database columns, ids that fit an `integer`, unknown fields dropped.
 - **CORS** restricted to the configured origins.
 - **Secrets out of the code:** `.env` is git-ignored; only `.env.example` is versioned.
 
@@ -220,7 +221,7 @@ sequenceDiagram
 
 ## Roadmap
 
-- Schema-based input validation and stable `{ code, message }` error bodies
+- Stable `{ code, message }` error bodies
 - Roles and permissions per clinic member
 - Public deployment with live API docs
 

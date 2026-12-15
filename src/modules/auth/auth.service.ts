@@ -16,6 +16,7 @@ import {
   LoginResult,
   RefreshResult,
   RegisterUserInput,
+  User,
   UserView,
 } from "./types/user.types";
 
@@ -35,11 +36,23 @@ export async function register(
 
   const password_hash = await bcrypt.hash(data.password, 10);
 
-  const newUser = await userRepository.create({
-    email: data.email,
-    password_hash,
-    name: data.name,
-  });
+  let newUser: User;
+  try {
+    newUser = await userRepository.create({
+      email: data.email,
+      password_hash,
+      name: data.name,
+    });
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      logger.warn(
+        { email: data.email },
+        "Registration rejected: email registered concurrently",
+      );
+      return null;
+    }
+    throw error;
+  }
 
   logger.info({ userId: newUser.id }, "User registered");
 
@@ -146,4 +159,14 @@ function signAccessToken(userId: number, sessionId: string): string {
 function refreshTokenExpiry(): Date {
   const dayInMs = 24 * 60 * 60 * 1000;
   return new Date(Date.now() + REFRESH_TOKEN_TTL_DAYS * dayInMs);
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  const uniqueViolationCode = "23505";
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === uniqueViolationCode
+  );
 }

@@ -40,12 +40,17 @@ describe("DELETE /appointments/:id", () => {
     expect(appointments.remove).toHaveBeenCalledWith(100, OTHER_DOCTOR_ID);
   });
 
-  it("answers 400 for an id that is not a number", async () => {
-    const response = await api().delete("/appointments/abc").set(signedInAs());
+  it.each(["abc", "0", "-3", "1.5"])(
+    "answers 400 for the id %p, without deleting anything",
+    async (id) => {
+      const response = await api()
+        .delete(`/appointments/${id}`)
+        .set(signedInAs());
 
-    expect(response.status).toBe(400);
-    expect(appointments.remove).not.toHaveBeenCalled();
-  });
+      expect(response.status).toBe(400);
+      expect(appointments.remove).not.toHaveBeenCalled();
+    },
+  );
 
   it("answers 500 without leaking the database error", async () => {
     appointments.remove.mockRejectedValue(new Error("lock timeout"));

@@ -12,9 +12,6 @@ import {
   users,
 } from "./helpers";
 
-// A unit test of the service alone: no HTTP, no Express, no database.
-// Only the repository is fake (a mock).
-
 describe("authService.register", () => {
   it("answers null and saves nothing when the email exists", async () => {
     givenUsers(aUser({ email: "laura.fisio@example.com" }));
@@ -44,6 +41,33 @@ describe("authService.register", () => {
       email: "new@example.com",
       name: "Pablo Torres",
     });
+  });
+});
+
+describe("authService.register when another request registers the email first", () => {
+  const newUser = {
+    email: "laura.fisio@example.com",
+    password: PASSWORD,
+    name: "Laura Gómez",
+  };
+
+  it("answers null when the INSERT hits the unique index", async () => {
+    givenUsers();
+    users.create.mockRejectedValue(
+      Object.assign(new Error("duplicate key value"), { code: "23505" }),
+    );
+
+    await expect(authService.register(newUser)).resolves.toBeNull();
+  });
+
+  it("still throws any other database error", async () => {
+    givenUsers();
+    const connectionLost = Object.assign(new Error("connection terminated"), {
+      code: "57P01",
+    });
+    users.create.mockRejectedValue(connectionLost);
+
+    await expect(authService.register(newUser)).rejects.toBe(connectionLost);
   });
 });
 

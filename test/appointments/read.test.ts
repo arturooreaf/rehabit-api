@@ -5,7 +5,13 @@ jest.mock(
   "../../src/modules/appointments/infra/repositories/appointment.repository",
 );
 
-import { api, DOCTOR_ID, OTHER_DOCTOR_ID, signedInAs } from "../helpers";
+import {
+  api,
+  DOCTOR_ID,
+  invalidInputAt,
+  OTHER_DOCTOR_ID,
+  signedInAs,
+} from "../helpers";
 import { anAppointment } from "../builders";
 import { appointments, asJson } from "./helpers";
 
@@ -42,13 +48,16 @@ describe("GET /appointments/:id", () => {
     expect(appointments.getById).toHaveBeenCalledWith(100, OTHER_DOCTOR_ID);
   });
 
-  it("answers 400 for an id that is not a number, without asking the database", async () => {
-    const response = await api().get("/appointments/abc").set(signedInAs());
+  it.each(["abc", "0", "-3", "1.5", "0x10"])(
+    "answers 400 for the id %p, without asking the database",
+    async (id) => {
+      const response = await api().get(`/appointments/${id}`).set(signedInAs());
 
-    expect(response.status).toBe(400);
-    expect(response.body).toEqual({ error: "Id must be a number" });
-    expect(appointments.getById).not.toHaveBeenCalled();
-  });
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual(invalidInputAt("id"));
+      expect(appointments.getById).not.toHaveBeenCalled();
+    },
+  );
 
   it("answers 500 without leaking the database error", async () => {
     appointments.getById.mockRejectedValue(

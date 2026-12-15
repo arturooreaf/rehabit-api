@@ -38,12 +38,15 @@ describe("DELETE /patients/:id", () => {
     expect(patients.remove).toHaveBeenCalledWith(10, OTHER_DOCTOR_ID);
   });
 
-  it("answers 400 for an id that is not a number", async () => {
-    const response = await api().delete("/patients/abc").set(signedInAs());
+  it.each(["abc", "0", "-3", "1.5"])(
+    "answers 400 for the id %p, without deleting anything",
+    async (id) => {
+      const response = await api().delete(`/patients/${id}`).set(signedInAs());
 
-    expect(response.status).toBe(400);
-    expect(patients.remove).not.toHaveBeenCalled();
-  });
+      expect(response.status).toBe(400);
+      expect(patients.remove).not.toHaveBeenCalled();
+    },
+  );
 
   it("answers 500 without leaking the database error", async () => {
     patients.remove.mockRejectedValue(new Error("permission denied for table"));

@@ -1,6 +1,11 @@
 import { type Request, type Response } from "express";
 import * as patientService from "./patient.service";
 import { logger } from "../../common/logger";
+import type { IdParams } from "../../common/id.schema";
+import type {
+  CreatePatientInput,
+  UpdatePatientInput,
+} from "./types/patient.types";
 
 export async function getPatients(req: Request, res: Response) {
   try {
@@ -16,20 +21,14 @@ export async function getPatients(req: Request, res: Response) {
   }
 }
 
-export async function getPatientById(req: Request, res: Response) {
+export async function getPatientById(req: Request<IdParams>, res: Response) {
   try {
     const ownerId = req.user?.userId;
     if (!ownerId) {
       return res.status(401).json({ error: "Not authenticated" });
     }
 
-    const id = Number(req.params.id);
-    if (Number.isNaN(id)) {
-      return res.status(400).json({ error: "Id must be a number" });
-    }
-
-    // Another owner's patient answers the same 404 as a missing one, so ids
-    // cannot be probed to learn which patients exist.
+    const { id } = req.params;
     const patient = await patientService.getPatientById(id, ownerId);
     if (!patient) {
       return res.status(404).json({ error: "Patient not found" });
@@ -42,21 +41,16 @@ export async function getPatientById(req: Request, res: Response) {
   }
 }
 
-export async function createPatient(req: Request, res: Response) {
+export async function createPatient(
+  req: Request<unknown, unknown, CreatePatientInput>,
+  res: Response,
+) {
   try {
     const ownerId = req.user?.userId;
     if (!ownerId) {
       return res.status(401).json({ error: "Not authenticated" });
     }
-    const { name, age, diagnosis } = req.body;
-    const newPatient = await patientService.createPatient(
-      {
-        name,
-        age,
-        diagnosis,
-      },
-      ownerId,
-    );
+    const newPatient = await patientService.createPatient(req.body, ownerId);
     res.status(201).json(newPatient);
   } catch (error) {
     logger.error({ err: error }, "Error creating patient");
@@ -64,24 +58,21 @@ export async function createPatient(req: Request, res: Response) {
   }
 }
 
-export async function updatePatient(req: Request, res: Response) {
+export async function updatePatient(
+  req: Request<IdParams, unknown, UpdatePatientInput>,
+  res: Response,
+) {
   try {
     const ownerId = req.user?.userId;
     if (!ownerId) {
       return res.status(401).json({ error: "Not authenticated" });
     }
 
-    const id = Number(req.params.id);
-    if (Number.isNaN(id)) {
-      return res.status(400).json({ error: "Id must be a number" });
-    }
-
-    const { name, age, diagnosis } = req.body;
-    const patient = await patientService.updatePatient(id, ownerId, {
-      name,
-      age,
-      diagnosis,
-    });
+    const patient = await patientService.updatePatient(
+      req.params.id,
+      ownerId,
+      req.body,
+    );
     if (!patient) {
       return res.status(404).json({ error: "Patient not found" });
     }
@@ -92,19 +83,14 @@ export async function updatePatient(req: Request, res: Response) {
   }
 }
 
-export async function deletePatient(req: Request, res: Response) {
+export async function deletePatient(req: Request<IdParams>, res: Response) {
   try {
     const ownerId = req.user?.userId;
     if (!ownerId) {
       return res.status(401).json({ error: "Not authenticated" });
     }
 
-    const id = Number(req.params.id);
-
-    if (Number.isNaN(id)) {
-      return res.status(400).json({ error: "Id must be a number" });
-    }
-    const deleted = await patientService.deletePatient(id, ownerId);
+    const deleted = await patientService.deletePatient(req.params.id, ownerId);
     if (!deleted) {
       return res.status(404).json({ error: "Patient not found" });
     }

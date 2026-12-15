@@ -13,6 +13,8 @@ info:
     `POST /auth/logout` revokes the session.
 
     Every error response has the same shape: `{ "error": "message" }`.
+    Invalid input answers 400 with `{ "error": "Invalid input", "details": [...] }`,
+    one entry per problem. Strings are trimmed and unknown fields are ignored.
 
     Every route except `/docs` goes through a general rate limiter: 100 requests
     per IP every 15 minutes. `/auth/register` and `/auth/login` also have a
@@ -75,8 +77,13 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/UserView"
+        "400":
+          $ref: "#/components/responses/InvalidInput"
         "409":
-          description: The email is already registered
+          description: |
+            The email is already registered, whatever its case. Two
+            registrations of the same email at once end in one 201 and one
+            409.
           content:
             application/json:
               schema:
@@ -117,6 +124,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/LoginResult"
+        "400":
+          $ref: "#/components/responses/InvalidInput"
         "401":
           description: |
             Invalid credentials.
@@ -243,7 +252,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Patient"
         "400":
-          $ref: "#/components/responses/BadRequest"
+          $ref: "#/components/responses/InvalidInput"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "429":
@@ -273,7 +282,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Patient"
         "400":
-          $ref: "#/components/responses/InvalidId"
+          $ref: "#/components/responses/InvalidInput"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -295,8 +304,6 @@ paths:
       description: |
         Partial update: only the fields sent are changed.
         Returns the updated patient. This response does not include `owner_id`.
-
-        The body is validated before the id is checked.
       requestBody:
         required: true
         content:
@@ -311,26 +318,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Patient"
         "400":
-          description: |
-            Bad request. Three possible causes: the body has none of the
-            fields, a field has the wrong type, or the id is not a number.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-              examples:
-                emptyBody:
-                  summary: No field was sent
-                  value:
-                    error: Field is empty
-                wrongType:
-                  summary: A field has the wrong type
-                  value:
-                    error: Invalid data
-                nonNumericId:
-                  summary: The id is not a number
-                  value:
-                    error: Id must be a number
+          $ref: "#/components/responses/InvalidInput"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -354,7 +342,7 @@ paths:
         "204":
           description: Deleted. No response body.
         "400":
-          $ref: "#/components/responses/InvalidId"
+          $ref: "#/components/responses/InvalidInput"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -403,12 +391,7 @@ paths:
       summary: Create an appointment
       description: |
         The patient must belong to the caller; otherwise the answer is 404,
-        the same as for a patient that does not exist. A missing
-        `patient_id` matches no patient, so it answers 404 too.
-
-        The body is not validated by the API yet: a missing `date` or a
-        value of the wrong type is rejected by the database and answered
-        with a 500.
+        the same as for a patient that does not exist.
       requestBody:
         required: true
         content:
@@ -422,6 +405,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Appointment"
+        "400":
+          $ref: "#/components/responses/InvalidInput"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -452,7 +437,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Appointment"
         "400":
-          $ref: "#/components/responses/InvalidId"
+          $ref: "#/components/responses/InvalidInput"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -486,7 +471,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Appointment"
         "400":
-          $ref: "#/components/responses/InvalidId"
+          $ref: "#/components/responses/InvalidInput"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -509,7 +494,7 @@ paths:
         "204":
           description: Deleted. No response body.
         "400":
-          $ref: "#/components/responses/InvalidId"
+          $ref: "#/components/responses/InvalidInput"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -549,26 +534,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/SendEmailResult"
         "400":
-          description: |
-            Bad request. Three possible causes: a field is missing or is not
-            a string, a field is empty, or the recipient has no `@`.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-              examples:
-                wrongType:
-                  summary: A field is missing or is not a string
-                  value:
-                    error: Invalid data
-                emptyField:
-                  summary: A field is empty or only whitespace
-                  value:
-                    error: Fields cannot be empty
-                invalidRecipient:
-                  summary: The recipient is not an email
-                  value:
-                    error: Recipient is not a valid email
+          $ref: "#/components/responses/InvalidInput"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "429":
@@ -618,9 +584,13 @@ components:
       name: id
       in: path
       required: true
-      description: Numeric identifier of the resource
+      description: |
+        Identifier of the resource: plain decimal digits, no sign, no leading
+        zero. `0`, `-3`, `1.5`, `0x10` or `1e3` answer 400.
       schema:
         type: integer
+        minimum: 1
+        maximum: 2147483647
       example: 1
 
   headers:
@@ -640,23 +610,23 @@ components:
           example:
             error: Internal server error
 
-    BadRequest:
-      description: Invalid input data
+    InvalidInput:
+      description: |
+        The id or the body breaks the rules of its schema. `details` lists
+        every problem at once; an empty `path` points at the body as a whole
+        (for example a PATCH without any known field). The rejected value is
+        never sent back.
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/Error"
+            $ref: "#/components/schemas/ValidationError"
           example:
-            error: Invalid data
-
-    InvalidId:
-      description: The id is not a number
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/Error"
-          example:
-            error: Id must be a number
+            error: Invalid input
+            details:
+              - path: id
+                message: Must be a positive whole number
+              - path: age
+                message: "Too big: expected number to be <=130"
 
     Unauthorized:
       description: Missing, invalid or expired token
@@ -722,7 +692,28 @@ components:
       properties:
         error:
           type: string
-          example: Invalid data
+          example: Patient not found
+
+    ValidationError:
+      type: object
+      required: [error, details]
+      properties:
+        error:
+          type: string
+          example: Invalid input
+        details:
+          type: array
+          items:
+            type: object
+            required: [path, message]
+            properties:
+              path:
+                type: string
+                description: Dot-separated field path; empty for the whole body
+                example: age
+              message:
+                type: string
+                example: "Too big: expected number to be <=130"
 
     # ── Patients ──
     Patient:
@@ -755,26 +746,41 @@ components:
       properties:
         name:
           type: string
+          description: Trimmed before the length is checked
+          minLength: 1
+          maxLength: 100
           example: Marta Sánchez
         age:
           type: integer
+          minimum: 0
+          maximum: 130
           example: 34
         diagnosis:
           type: string
+          description: Trimmed before the length is checked
+          minLength: 1
+          maxLength: 100
           example: Low back pain
 
     UpdatePatientInput:
       type: object
       description: |
         All fields are optional, but at least one is required. Send only the
-        fields that change.
+        fields that change. Same rules as `CreatePatientInput`.
+      minProperties: 1
       properties:
         name:
           type: string
+          minLength: 1
+          maxLength: 100
         age:
           type: integer
+          minimum: 0
+          maximum: 130
         diagnosis:
           type: string
+          minLength: 1
+          maxLength: 100
           example: Discharged
 
     # ── Appointments ──
@@ -802,23 +808,35 @@ components:
       properties:
         patient_id:
           type: integer
+          minimum: 1
+          maximum: 2147483647
           example: 1
         date:
           type: string
           format: date-time
+          description: |
+            ISO 8601 with seconds and a zone (`Z` or `+hh:mm`). Impossible
+            dates such as 30 February answer 400.
           example: "2026-09-15T10:30:00Z"
         reason:
           type: string
+          description: Trimmed before the length is checked
+          minLength: 1
+          maxLength: 255
           example: Physiotherapy session
 
     UpdateAppointmentInput:
       type: object
+      description: At least one field is required. Same rules as create.
+      minProperties: 1
       properties:
         date:
           type: string
           format: date-time
         reason:
           type: string
+          minLength: 1
+          maxLength: 255
 
     # ── Auth ──
     RegisterInput:
@@ -828,13 +846,22 @@ components:
         email:
           type: string
           format: email
+          description: Trimmed and lowercased; one account per address
+          maxLength: 100
           example: demo@example.com
         password:
           type: string
           format: password
+          description: |
+            At least 8 characters and at most 72 bytes in UTF-8, the most
+            bcrypt reads. Not trimmed.
+          minLength: 8
           example: Example123
         name:
           type: string
+          description: Trimmed before the length is checked
+          minLength: 1
+          maxLength: 100
           example: Demo User
 
     LoginInput:
@@ -844,10 +871,13 @@ components:
         email:
           type: string
           format: email
+          description: Trimmed and lowercased before the lookup
           example: demo@example.com
         password:
           type: string
           format: password
+          description: Any non-empty string, so older accounts can still log in
+          minLength: 1
           example: Example123
 
     UserView:
@@ -882,13 +912,18 @@ components:
         to:
           type: string
           format: email
-          description: The API only checks that it contains an `@`.
+          description: A single address
+          maxLength: 254
           example: patient@example.com
         subject:
           type: string
+          minLength: 1
+          maxLength: 200
           example: Appointment reminder
         text:
           type: string
+          minLength: 1
+          maxLength: 10000
           example: This is a reminder of your physiotherapy session on 15 September at 10:30.
 
     SendEmailResult:

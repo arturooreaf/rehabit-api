@@ -41,7 +41,7 @@ graph TD
     B --> C["Global middlewares<br/>cors, json, logger, rateLimit"]
     C --> D["Module router<br/>patient.routes.ts"]
     D --> E["authMiddleware<br/>who are you?"]
-    E --> F["Validation middleware<br/>is the data valid?"]
+    E --> F["validate(zod schemas)<br/>is the data valid?"]
     F --> G["Controller<br/>speaks HTTP"]
     G --> H["Service<br/>business logic"]
     H --> I["Repository<br/>the ONLY one that touches SQL"]
@@ -121,7 +121,7 @@ sequenceDiagram
     participant M as Global middlewares
     participant R as patient.routes
     participant A as authMiddleware
-    participant V as validateCreatePatient
+    participant V as validate(createPatientSchema)
     participant Ctrl as Controller
     participant S as Service
     participant Repo as Repository
@@ -134,10 +134,10 @@ sequenceDiagram
     A->>A: jwt.verify(token, JWT_SECRET)
     A->>R: req.user = { userId } and next()
     R->>V: middleware of the POST route
-    V->>V: name a string? age a number?
-    V->>Ctrl: next()
+    V->>V: zod parses the body (types, lengths, trim, unknown fields dropped)
+    V->>Ctrl: req.body = parsed body and next()
     Ctrl->>Ctrl: ownerId = req.user.userId
-    Ctrl->>S: createPatient({name, age, diagnosis}, ownerId)
+    Ctrl->>S: createPatient(req.body, ownerId)
     S->>Repo: create(data, ownerId)
     Repo->>DB: INSERT ... RETURNING ...
     DB->>Repo: the created row
@@ -183,7 +183,7 @@ does not try to tell, whether the row does not exist or belongs to someone
 else:
 
 ```
-401 (no token)  →  400 (the id is not a number)  →  404 (not found for you)
+401 (no token)  →  400 (invalid id or body)  →  404 (not found for you)
 ```
 
 > Answering 403 for another user's patient would confirm that the id
@@ -198,13 +198,37 @@ answers `404 Patient not found`.
 
 ## 5. The whole CRUD, route by route
 
-| Method   | Route           | Route middlewares              | What the repository does                                            | Response          |
-| -------- | --------------- | ------------------------------ | ------------------------------------------------------------------- | ----------------- |
-| `GET`    | `/patients`     | auth                           | `SELECT ... WHERE owner_id = $1`                                    | 200 + array       |
-| `GET`    | `/patients/:id` | auth                           | `SELECT ... WHERE id = $1 AND owner_id = $2`                        | 200 / 400 / 404   |
-| `POST`   | `/patients`     | auth + `validateCreatePatient` | `INSERT ... RETURNING`                                              | 201 + the patient |
-| `PATCH`  | `/patients/:id` | auth + `validateUpdatePatient` | `UPDATE ... COALESCE ... WHERE id = $1 AND owner_id = $2 RETURNING` | 200 / 400 / 404   |
-| `DELETE` | `/patients/:id` | auth                           | `DELETE WHERE id = $1 AND owner_id = $2`                            | 204 / 400 / 404   |
+| Method   | Route           | Route middlewares                              | What the repository does                                            | Response          |
+| -------- | --------------- | ---------------------------------------------- | ------------------------------------------------------------------- | ----------------- |
+| `GET`    | `/patients`     | auth                                           | `SELECT ... WHERE owner_id = $1`                                    | 200 + array       |
+| `GET`    | `/patients/:id` | auth + `validate(params)`                      | `SELECT ... WHERE id = $1 AND owner_id = $2`                        | 200 / 400 / 404   |
+| `POST`   | `/patients`     | auth + `validate(createPatientSchema)`         | `INSERT ... RETURNING`                                              | 201 + the patient |
+| `PATCH`  | `/patients/:id` | auth + `validate(params, updatePatientSchema)` | `UPDATE ... COALESCE ... WHERE id = $1 AND owner_id = $2 RETURNING` | 200 / 400 / 404   |
+| `DELETE` | `/patients/:id` | auth + `validate(params)`                      | `DELETE WHERE id = $1 AND owner_id = $2`                            | 204 / 400 / 404   |
+
+### Input validation
+
+Every route that takes input mounts `validate()` from
+`common/middlewares/validate.middleware.ts` with the zod schemas of its
+module (`<module>.schemas.ts`). The middleware:
+
+- parses `req.params`, `req.body` and `req.query` (each only when the route
+  gives a schema for it), and on success **replaces them with the parsed
+  values**: strings trimmed, emails lowercased, ids turned into numbers,
+  unknown fields dropped. Controllers never see raw input. Express 5 makes
+  `req.query` a getter with no setter, so the parsed query is set as an own
+  property of the request instead of assigned. No route reads a query today.
+- on failure answers `400 { "error": "Invalid input", "details": [{ "path",
+"message" }] }` with every issue of params, body and query together. The rejected
+  value is never echoed back, so a password cannot end up in a response.
+- types its handler with the schemas' output, so a route does not compile if
+  its controller expects something the schemas do not produce. The input
+  types (`CreatePatientInput`, `LoginInput`...) are `z.infer` of the schemas.
+
+The limits come from the database: string lengths match the `varchar`
+columns, and ids (`common/id.schema.ts`) must be plain decimal digits that fit
+an `integer` column, so `1.5`, `0x10`, `1e3` or `-3` answer 400 instead of
+reaching SQL.
 
 ### Two repository details you need to be able to explain
 
@@ -288,6 +312,18 @@ Two security decisions live in there:
 Both routes use `authLimiter` (5 attempts per 15 min, and only failed ones
 count thanks to `skipSuccessfulRequests`), which is stricter than the
 `generalLimiter` of the rest of the API.
+
+**One address is one account.** The schemas trim and lowercase the email,
+and the `users` table has a unique index on `lower(email)`, so
+`Laura@example.com` and `laura@example.com` cannot both register. Two
+registrations of the same email at the same time can both pass the
+`findByEmail` check; the index lets only one `INSERT` through, and the
+service turns the other one's unique violation (`23505`) into the same
+`409` instead of a 500.
+
+The password must be 8 to 72 bytes long at register: bcrypt ignores every
+byte after the 72nd. Login only requires a non-empty password, so accounts
+created before a rule changes can still log in.
 
 ---
 

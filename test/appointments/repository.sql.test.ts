@@ -2,8 +2,6 @@ import { pool } from "../../src/database/pool";
 import * as appointmentRepository from "../../src/modules/appointments/infra/repositories/appointment.repository";
 import { DOCTOR_ID } from "../builders";
 
-// The integration tests prove isolation against a real database; these make
-// the owner filter fail fast if a query ever loses it.
 function spyOnPoolQuery() {
   return jest
     .spyOn(pool, "query")
@@ -15,7 +13,7 @@ function lastQuery(spy: ReturnType<typeof spyOnPoolQuery>) {
   return { sql, params };
 }
 
-const aDate = new Date("2026-12-01T09:30:00.000Z");
+const aDate = "2026-12-01T09:30:00.000Z";
 
 describe("appointment repository SQL", () => {
   it.each([

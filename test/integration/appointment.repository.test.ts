@@ -12,7 +12,6 @@ import {
 beforeEach(resetDatabase);
 afterAll(() => pool.end());
 
-// Laura owns Marta; Pablo is another physio with no patients of his own.
 async function twoPhysiosAndLaurasPatient() {
   const laura = await insertUser();
   const pablo = await insertUser();
@@ -27,7 +26,7 @@ describe("appointmentRepository.create", () => {
     const created = await appointmentRepository.create(
       {
         patient_id: marta.id,
-        date: new Date("2026-12-01T09:30:00.000Z"),
+        date: "2026-12-01T09:30:00.000Z",
         reason: "First session",
       },
       laura.id,
@@ -44,7 +43,7 @@ describe("appointmentRepository.create", () => {
     const { laura } = await twoPhysiosAndLaurasPatient();
 
     const created = await appointmentRepository.create(
-      { patient_id: 12345, date: new Date("2026-12-01T09:30:00.000Z") },
+      { patient_id: 12345, date: "2026-12-01T09:30:00.000Z" },
       laura.id,
     );
 
@@ -56,7 +55,7 @@ describe("appointmentRepository.create", () => {
     const { pablo, marta } = await twoPhysiosAndLaurasPatient();
 
     const created = await appointmentRepository.create(
-      { patient_id: marta.id, date: new Date("2026-12-01T09:30:00.000Z") },
+      { patient_id: marta.id, date: "2026-12-01T09:30:00.000Z" },
       pablo.id,
     );
 
@@ -70,7 +69,7 @@ describe("appointmentRepository.create", () => {
     const created = await appointmentRepository.create(
       {
         patient_id: undefined as unknown as number,
-        date: new Date("2026-12-01T09:30:00.000Z"),
+        date: "2026-12-01T09:30:00.000Z",
       },
       laura.id,
     );
@@ -84,12 +83,12 @@ describe("appointmentRepository.create", () => {
 
     const code = await pgErrorCode(
       appointmentRepository.create(
-        { patient_id: marta.id, date: undefined as unknown as Date },
+        { patient_id: marta.id, date: undefined as unknown as string },
         laura.id,
       ),
     );
 
-    expect(code).toBe("23502"); // not_null_violation
+    expect(code).toBe("23502");
   });
 });
 

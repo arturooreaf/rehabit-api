@@ -2,11 +2,14 @@ import type { Request, Response } from "express";
 import * as authService from "./auth.service";
 import { logger } from "../../common/logger";
 import { REFRESH_COOKIE_NAME, refreshCookieOptions } from "./refresh-cookie";
+import type { LoginInput, RegisterUserInput } from "./types/user.types";
 
-export async function register(req: Request, res: Response) {
+export async function register(
+  req: Request<unknown, unknown, RegisterUserInput>,
+  res: Response,
+) {
   try {
-    const { email, password, name } = req.body;
-    const newUser = await authService.register({ email, password, name });
+    const newUser = await authService.register(req.body);
     if (!newUser) {
       return res.status(409).json({ error: "Email is already registered" });
     }
@@ -16,10 +19,12 @@ export async function register(req: Request, res: Response) {
     res.status(500).json({ error: "Error registering user" });
   }
 }
-export async function login(req: Request, res: Response) {
+export async function login(
+  req: Request<unknown, unknown, LoginInput>,
+  res: Response,
+) {
   try {
-    const { email, password } = req.body;
-    const result = await authService.login({ email, password });
+    const result = await authService.login(req.body);
     if (!result) {
       return res.status(401).json({ error: "Invalid credentials" });
     }

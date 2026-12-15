@@ -100,7 +100,5 @@ describe("a body that is not valid JSON", () => {
     expect(response.body).not.toHaveProperty("stack");
   });
 
-  // Found while writing these tests: the error handler answers 500 to every
-  // error, even when the client sent broken JSON (a 400).
   it.todo("answers 400 instead of 500");
 });

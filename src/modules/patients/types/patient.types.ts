@@ -1,3 +1,9 @@
+import type { z } from "zod";
+import type {
+  createPatientSchema,
+  updatePatientSchema,
+} from "../patient.schemas";
+
 export interface Patient {
   id: number;
   name: string;
@@ -6,14 +12,6 @@ export interface Patient {
   owner_id: number;
 }
 
-export interface CreatePatientInput {
-  name: string;
-  age: number;
-  diagnosis?: string;
-}
+export type CreatePatientInput = z.infer<typeof createPatientSchema>;
 
-export interface UpdatePatientInput {
-  name?: string;
-  age?: number;
-  diagnosis?: string;
-}
+export type UpdatePatientInput = z.infer<typeof updatePatientSchema>;
