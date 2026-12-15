@@ -18,7 +18,8 @@ export const createAppointmentSchema = z.object({
 export const updateAppointmentSchema = z
   .object({
     date: dateSchema.optional(),
-    reason: reasonSchema.optional(),
+    // null clears the reason; leaving it out keeps the current one.
+    reason: reasonSchema.nullable().optional(),
   })
   .refine((fields) => Object.keys(fields).length > 0, {
     message: "At least one field is required",

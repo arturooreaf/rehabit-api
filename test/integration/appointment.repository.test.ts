@@ -158,6 +158,24 @@ describe("appointmentRepository.update", () => {
     expect(updated?.date).toEqual(appointment.date);
   });
 
+  it("clears the reason when it receives null", async () => {
+    const { laura, marta } = await twoPhysiosAndLaurasPatient();
+    const appointment = await insertAppointment(marta.id);
+
+    const updated = await appointmentRepository.update(
+      appointment.id,
+      laura.id,
+      { reason: null },
+    );
+
+    expect(updated).toEqual({
+      id: appointment.id,
+      patientId: marta.id,
+      date: appointment.date,
+      reason: null,
+    });
+  });
+
   it("returns the appointment unchanged when it receives no changes", async () => {
     const { laura, marta } = await twoPhysiosAndLaurasPatient();
     const appointment = await insertAppointment(marta.id);
