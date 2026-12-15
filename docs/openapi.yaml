@@ -898,7 +898,7 @@ components:
       properties:
         token:
           type: string
-          description: JWT. Expires after one hour.
+          description: JWT. Expires after 15 minutes.
           example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
         user:
           $ref: "#/components/schemas/UserView"
