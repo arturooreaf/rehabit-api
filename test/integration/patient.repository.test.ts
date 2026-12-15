@@ -145,9 +145,48 @@ describe("patientRepository.update", () => {
     expect(saved?.diagnosis).toBe("Low back pain");
   });
 
-  // Found while writing these tests: the UPDATE ... RETURNING does not
-  // return owner_id, so PATCH /patients/:id answers without it.
-  it.todo("returns the updated patient with its owner_id");
+  it("returns the whole updated patient, owner included", async () => {
+    const laura = await insertUser();
+    const marta = await insertPatient(laura.id, {
+      name: "Marta",
+      age: 42,
+      diagnosis: "Low back pain",
+    });
+
+    const updated = await patientRepository.update(marta.id, laura.id, {
+      age: 43,
+    });
+
+    expect(updated).toEqual({
+      id: marta.id,
+      name: "Marta",
+      age: 43,
+      diagnosis: "Low back pain",
+      ownerId: laura.id,
+    });
+  });
+
+  it("clears the diagnosis when it receives null", async () => {
+    const laura = await insertUser();
+    const marta = await insertPatient(laura.id, { diagnosis: "Low back pain" });
+
+    const updated = await patientRepository.update(marta.id, laura.id, {
+      diagnosis: null,
+    });
+
+    expect(updated?.diagnosis).toBeNull();
+    const saved = await patientRepository.getById(marta.id, laura.id);
+    expect(saved?.diagnosis).toBeNull();
+  });
+
+  it("returns the patient unchanged when it receives no changes", async () => {
+    const laura = await insertUser();
+    const marta = await insertPatient(laura.id, { name: "Marta" });
+
+    const updated = await patientRepository.update(marta.id, laura.id, {});
+
+    expect(updated).toMatchObject({ id: marta.id, name: "Marta" });
+  });
 });
 
 describe("patientRepository.remove", () => {

@@ -40,6 +40,21 @@ describe("PATCH /patients/:id", () => {
     });
   });
 
+  it("clears the diagnosis when it is sent as null", async () => {
+    patients.update.mockResolvedValue(aPatient({ id: 10, diagnosis: null }));
+
+    const response = await api()
+      .patch("/patients/10")
+      .set(signedInAs())
+      .send({ diagnosis: null });
+
+    expect(response.status).toBe(200);
+    expect(response.body.diagnosis).toBeNull();
+    expect(patients.update).toHaveBeenCalledWith(10, DOCTOR_ID, {
+      diagnosis: null,
+    });
+  });
+
   it("answers 404 when the patient does not exist", async () => {
     patients.update.mockResolvedValue(undefined);
 

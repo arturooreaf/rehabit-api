@@ -1,4 +1,5 @@
 import { pool } from "../../../../database/pool";
+import { buildSetClause } from "../../../../database/set-clause";
 import {
   Patient,
   CreatePatientInput,
@@ -77,22 +78,22 @@ export async function create(
 export async function update(
   id: number,
   ownerId: number,
-  input: UpdatePatientInput,
+  changes: UpdatePatientInput,
 ): Promise<Patient | undefined> {
+  const setClause = buildSetClause(
+    changes,
+    { name: "name", age: "age", diagnosis: "diagnosis" },
+    3,
+  );
+  if (!setClause) {
+    return getById(id, ownerId);
+  }
   const result = await pool.query<PatientRow>(
     `UPDATE patients
-     SET name = COALESCE($3, name),
-         age = COALESCE($4, age),
-         diagnosis = COALESCE($5, diagnosis)
+     SET ${setClause.sql}
      WHERE id = $1 AND owner_id = $2
      RETURNING id, name, age, diagnosis, owner_id`,
-    [
-      id,
-      ownerId,
-      input.name ?? null,
-      input.age ?? null,
-      input.diagnosis ?? null,
-    ],
+    [id, ownerId, ...setClause.values],
   );
   const updatedRow = result.rows[0];
   if (!updatedRow) {

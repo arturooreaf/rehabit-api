@@ -15,7 +15,8 @@ export const updatePatientSchema = z
   .object({
     name: nameSchema.optional(),
     age: ageSchema.optional(),
-    diagnosis: diagnosisSchema.optional(),
+    // null clears the diagnosis; leaving it out keeps the current one.
+    diagnosis: diagnosisSchema.nullable().optional(),
   })
   .refine((fields) => Object.keys(fields).length > 0, {
     message: "At least one field is required",
