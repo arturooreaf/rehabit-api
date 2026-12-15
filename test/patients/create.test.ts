@@ -41,20 +41,23 @@ describe("POST /patients", () => {
     expect(patients.create).toHaveBeenCalledWith(validBody, DOCTOR_ID);
   });
 
-  it("ignores an owner_id sent in the body", async () => {
+  it("ignores an owner sent in the body", async () => {
     patients.create.mockResolvedValue(aPatient());
 
     await api()
       .post("/patients")
       .set(signedInAs(DOCTOR_ID))
-      .send({ ...validBody, owner_id: OTHER_DOCTOR_ID });
+      .send({
+        ...validBody,
+        ownerId: OTHER_DOCTOR_ID,
+        owner_id: OTHER_DOCTOR_ID,
+      });
 
     expect(patients.create).toHaveBeenCalledWith(validBody, DOCTOR_ID);
   });
 
   it("accepts a patient without a diagnosis", async () => {
-    const { diagnosis: _diagnosis, ...withoutDiagnosis } = aPatient();
-    patients.create.mockResolvedValue(withoutDiagnosis);
+    patients.create.mockResolvedValue(aPatient({ diagnosis: null }));
 
     const response = await api()
       .post("/patients")

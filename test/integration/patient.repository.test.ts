@@ -43,7 +43,7 @@ describe("patientRepository.getById", () => {
       name: "Marta Sánchez",
       age: 42,
       diagnosis: "Low back pain",
-      owner_id: laura.id,
+      ownerId: laura.id,
     });
   });
 
@@ -80,7 +80,7 @@ describe("patientRepository.create", () => {
       name: "Marta",
       age: 42,
       diagnosis: "Ankle sprain",
-      owner_id: laura.id,
+      ownerId: laura.id,
     });
     await expect(countRows("patients")).resolves.toBe(1);
   });

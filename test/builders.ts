@@ -27,7 +27,7 @@ export function aPatient(overrides: Partial<Patient> = {}): Patient {
     name: "Marta Sánchez",
     age: 42,
     diagnosis: "Low back pain",
-    owner_id: DOCTOR_ID,
+    ownerId: DOCTOR_ID,
     ...overrides,
   };
 }

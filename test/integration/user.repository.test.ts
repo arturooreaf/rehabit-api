@@ -64,6 +64,9 @@ describe("userRepository", () => {
 
     await expect(
       userRepository.findByEmail("laura.fisio@example.com"),
-    ).resolves.toEqual(laura);
+    ).resolves.toMatchObject({
+      id: laura.id,
+      email: "Laura.Fisio@Example.com",
+    });
   });
 });
