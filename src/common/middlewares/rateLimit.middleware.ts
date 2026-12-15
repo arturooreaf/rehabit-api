@@ -1,8 +1,6 @@
 import rateLimit from "express-rate-limit";
 import type { ErrorBody } from "../http/errors";
 
-// Login and register are where passwords get guessed, so they get a much
-// tighter budget than the rest of the API.
 export const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 5,
@@ -12,7 +10,6 @@ export const authLimiter = rateLimit({
   } satisfies ErrorBody,
   standardHeaders: true,
   legacyHeaders: false,
-  // A physio who signs in correctly several times must never be locked out.
   skipSuccessfulRequests: true,
 });
 

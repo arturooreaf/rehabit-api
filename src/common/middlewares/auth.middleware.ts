@@ -28,9 +28,6 @@ export function authMiddleware(
   }
 }
 
-// Controllers behind authMiddleware always have a user. Reaching this without
-// one means a route forgot the middleware: a bug that must fail loudly as a
-// 500, never be answered as if the caller were anonymous.
 export function requireUserId(req: Pick<Request, "user">): number {
   if (!req.user) {
     throw new Error("requireUserId used on a route without authMiddleware");

@@ -3,11 +3,6 @@ export interface SetClause {
   values: unknown[];
 }
 
-// A PATCH must change only the fields that were sent and must be able to set
-// a nullable column to null, which a fixed SET with COALESCE cannot do.
-// Column names cannot be bound parameters, so only the names in columnByField
-// (written by the repository, never by the client) reach the SQL text; every
-// value travels as a $n parameter starting at firstParameter.
 export function buildSetClause<Input extends object>(
   input: Input,
   columnByField: { readonly [Field in keyof Input]-?: string },

@@ -14,8 +14,6 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import YAML from "yaml";
 const app = express();
-// On Render the request comes through a proxy: without this, the rate limiter
-// would see the proxy IP and every user would share the same limit
 app.set("trust proxy", 1);
 
 app.use(corsMiddleware);

@@ -101,7 +101,7 @@ describe("patientRepository.create", () => {
 
     await expect(
       patientRepository.create({ name: "x".repeat(101), age: 42 }, laura.id),
-    ).rejects.toMatchObject({ code: "22001" }); // string_data_right_truncation
+    ).rejects.toMatchObject({ code: "22001" });
   });
 });
 
