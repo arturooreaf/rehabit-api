@@ -31,10 +31,30 @@ describe("the trace id", () => {
 });
 
 describe("an unknown route", () => {
-  it("answers 404", async () => {
+  it("answers 404 route_not_found as JSON", async () => {
     const response = await api().get("/this-route-does-not-exist");
 
     expect(response.status).toBe(404);
+    expect(response.headers["content-type"]).toContain("application/json");
+    expect(response.body).toEqual({
+      code: "route_not_found",
+      message: "Route not found",
+    });
+  });
+
+  it("answers the same 404 to a public path with an unknown method", async () => {
+    const response = await api().put("/auth/login");
+
+    expect(response.status).toBe(404);
+    expect(response.body.code).toBe("route_not_found");
+  });
+
+  // The routers that need a token check it first, so an unknown path under
+  // them answers 401 to a stranger instead of revealing what is not there.
+  it("answers 401, not 404, to an unknown path under a protected router", async () => {
+    const response = await api().get("/patients/1/notes");
+
+    expect(response.status).toBe(401);
   });
 });
 
