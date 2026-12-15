@@ -4,6 +4,7 @@ import {
   loginLimiter,
   registerLimiter,
 } from "../../common/middlewares/rateLimit.middleware";
+import { requireAllowedOrigin } from "../../common/middlewares/origin.middleware";
 import { validate } from "../../common/middlewares/validate.middleware";
 import { loginSchema, registerSchema } from "./auth.schemas";
 
@@ -24,7 +25,7 @@ router.post(
 // cannot be guessed, a reused one revokes the whole session, and
 // generalLimiter still caps each IP. A tight limit would only log out a
 // physio with several tabs open.
-router.post("/refresh", authController.refresh);
-router.post("/logout", authController.logout);
+router.post("/refresh", requireAllowedOrigin, authController.refresh);
+router.post("/logout", requireAllowedOrigin, authController.logout);
 
 export default router;

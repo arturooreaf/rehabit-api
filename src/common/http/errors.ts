@@ -11,6 +11,7 @@ export type ErrorCode =
   | "not_authenticated"
   | "invalid_token"
   | "session_expired"
+  | "origin_not_allowed"
   | "patient_not_found"
   | "appointment_not_found"
   | "email_not_sent"
