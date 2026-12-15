@@ -82,6 +82,23 @@ describe("POST /auth/login", () => {
     expect(response.body).not.toHaveProperty("refreshToken");
   });
 
+  it("makes the cookie expire when the session it belongs to expires", async () => {
+    givenUsers(await aUserWithPassword(PASSWORD, { id: 7, email }));
+
+    const response = await api()
+      .post("/auth/login")
+      .send({ email, password: PASSWORD });
+
+    const savedExpiry = sessions.create.mock.calls[0]?.[0].expiresAt;
+    const sevenDaysInMs = 7 * 24 * 60 * 60 * 1000;
+    expect(savedExpiry!.getTime() - Date.now()).toBeGreaterThan(
+      sevenDaysInMs - 60_000,
+    );
+    const cookie = response.headers["set-cookie"]?.[0] ?? "";
+    expect(cookie).toContain(`Expires=${savedExpiry!.toUTCString()}`);
+    expect(cookie).not.toContain("Max-Age");
+  });
+
   it("saves only the hash of the refresh secret, never the secret", async () => {
     givenUsers(await aUserWithPassword(PASSWORD, { id: 7, email }));
 

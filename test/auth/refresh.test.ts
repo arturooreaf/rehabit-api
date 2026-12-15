@@ -39,6 +39,20 @@ describe("POST /auth/refresh", () => {
     );
   });
 
+  it("keeps the cookie expiry at the session's absolute end instead of 7 more days", async () => {
+    const sessionEnd = new Date("2027-01-03T09:30:00.000Z");
+    sessions.findById.mockResolvedValue(aSession({ expiresAt: sessionEnd }));
+    sessions.rotate.mockResolvedValue(aSession({ expiresAt: sessionEnd }));
+
+    const response = await api()
+      .post("/auth/refresh")
+      .set(withRefreshCookie(currentToken));
+
+    const cookie = response.headers["set-cookie"]?.[0] ?? "";
+    expect(cookie).toContain(`Expires=${sessionEnd.toUTCString()}`);
+    expect(cookie).not.toContain("Max-Age");
+  });
+
   it("answers 401 without a cookie", async () => {
     const response = await api().post("/auth/refresh");
 

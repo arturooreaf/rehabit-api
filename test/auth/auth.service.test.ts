@@ -147,6 +147,7 @@ describe("authService.login", () => {
       outcome: "logged_in",
       token: expect.any(String),
       refreshToken: expect.stringMatching(new RegExp(`^${SESSION_ID}\\.`)),
+      sessionExpiresAt: sessions.create.mock.calls[0]?.[0].expiresAt,
       user: { id: 4, email: "a@example.com", name: "Laura Gómez" },
     });
   });

@@ -9,7 +9,6 @@ import {
   parseRefreshToken,
   refreshSecretMatches,
 } from "./refresh-token";
-import { REFRESH_TOKEN_TTL_DAYS } from "./refresh-cookie";
 import { logger } from "../../common/logger";
 import {
   LoginInput,
@@ -100,6 +99,7 @@ export async function login(input: LoginInput): Promise<LoginResult> {
     outcome: "logged_in",
     token: signAccessToken(user.id, session.id),
     refreshToken: buildRefreshToken(session.id, refreshSecret),
+    sessionExpiresAt: session.expiresAt,
     user: toUserView(user),
   };
 }
@@ -146,6 +146,7 @@ export async function refresh(
     outcome: "refreshed",
     token: signAccessToken(session.userId, session.id),
     refreshToken: buildRefreshToken(session.id, newSecret),
+    sessionExpiresAt: rotated.expiresAt,
   };
 }
 
@@ -178,8 +179,9 @@ function signAccessToken(userId: number, sessionId: string): string {
 }
 
 function refreshTokenExpiry(): Date {
+  const refreshTokenTtlDays = 7;
   const dayInMs = 24 * 60 * 60 * 1000;
-  return new Date(Date.now() + REFRESH_TOKEN_TTL_DAYS * dayInMs);
+  return new Date(Date.now() + refreshTokenTtlDays * dayInMs);
 }
 
 function isUniqueViolation(error: unknown): boolean {
