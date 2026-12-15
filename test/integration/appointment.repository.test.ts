@@ -196,6 +196,33 @@ describe("appointmentRepository.update", () => {
     ).resolves.toBeUndefined();
   });
 
+  it("does not let another owner clear the reason with null", async () => {
+    const { pablo, marta } = await twoPhysiosAndLaurasPatient();
+    const appointment = await insertAppointment(marta.id);
+
+    const updated = await appointmentRepository.update(
+      appointment.id,
+      pablo.id,
+      { reason: null },
+    );
+
+    expect(updated).toBeUndefined();
+    const saved = await pool.query(
+      "SELECT reason FROM appointments WHERE id = $1",
+      [appointment.id],
+    );
+    expect(saved.rows[0].reason).toBe(appointment.reason);
+  });
+
+  it("answers undefined to another owner who sends no changes", async () => {
+    const { pablo, marta } = await twoPhysiosAndLaurasPatient();
+    const appointment = await insertAppointment(marta.id);
+
+    await expect(
+      appointmentRepository.update(appointment.id, pablo.id, {}),
+    ).resolves.toBeUndefined();
+  });
+
   it("does not touch another owner's appointment", async () => {
     const { pablo, marta } = await twoPhysiosAndLaurasPatient();
     const appointment = await insertAppointment(marta.id);
