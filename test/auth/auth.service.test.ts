@@ -2,6 +2,7 @@ jest.mock("../../src/modules/auth/infra/repositories/user.repository");
 jest.mock("../../src/modules/auth/infra/repositories/session.repository");
 
 import * as authService from "../../src/modules/auth/auth.service";
+import { logger } from "../../src/common/logger";
 import { aUser } from "../builders";
 import {
   aUserWithPassword,
@@ -115,5 +116,55 @@ describe("authService.login", () => {
       refreshToken: expect.stringMatching(new RegExp(`^${SESSION_ID}\\.`)),
       user: { id: 4, email: "a@example.com", name: "Laura Gómez" },
     });
+  });
+});
+
+describe("the auth logs", () => {
+  const email = "laura.fisio@example.com";
+
+  function loggedText(): string {
+    const calls = [
+      ...jest.mocked(logger.warn).mock.calls,
+      ...jest.mocked(logger.info).mock.calls,
+    ];
+    return JSON.stringify(calls).toLowerCase();
+  }
+
+  beforeEach(() => {
+    jest.spyOn(logger, "warn").mockImplementation(() => {});
+    jest.spyOn(logger, "info").mockImplementation(() => {});
+  });
+
+  it("do not contain the email of a login for an unknown account", async () => {
+    givenUsers();
+
+    await authService.login({ email, password: PASSWORD });
+
+    expect(logger.warn).toHaveBeenCalled();
+    expect(loggedText()).not.toContain(email);
+  });
+
+  it("log the userId, not the email, when the email is already registered", async () => {
+    givenUsers(aUser({ id: 12, email }));
+
+    await authService.register({ email, password: PASSWORD, name: "Laura" });
+
+    expect(logger.warn).toHaveBeenCalledWith(
+      { userId: 12 },
+      expect.any(String),
+    );
+    expect(loggedText()).not.toContain(email);
+  });
+
+  it("do not contain the email when two registrations race", async () => {
+    givenUsers();
+    users.create.mockRejectedValue(
+      Object.assign(new Error("duplicate key"), { code: "23505" }),
+    );
+
+    await authService.register({ email, password: PASSWORD, name: "Laura" });
+
+    expect(logger.warn).toHaveBeenCalled();
+    expect(loggedText()).not.toContain(email);
   });
 });

@@ -28,8 +28,10 @@ export async function register(
 ): Promise<RegisterResult> {
   const existingUser = await userRepository.findByEmail(input.email);
   if (existingUser) {
+    // The userId is enough to investigate; an email in the logs is personal
+    // data that outlives the account.
     logger.warn(
-      { email: input.email },
+      { userId: existingUser.id },
       "Registration rejected: email already exists",
     );
     return { outcome: "email_taken" };
@@ -48,10 +50,7 @@ export async function register(
     // Two registrations of the same email can both pass findByEmail; the
     // unique index lets only one INSERT through.
     if (isUniqueViolation(error)) {
-      logger.warn(
-        { email: input.email },
-        "Registration rejected: email registered concurrently",
-      );
+      logger.warn("Registration rejected: email registered concurrently");
       return { outcome: "email_taken" };
     }
     throw error;
@@ -68,7 +67,7 @@ export async function register(
 export async function login(input: LoginInput): Promise<LoginResult> {
   const user = await userRepository.findByEmail(input.email);
   if (!user) {
-    logger.warn({ email: input.email }, "Login failed: email does not exist");
+    logger.warn("Login failed: email does not exist");
     return { outcome: "invalid_credentials" };
   }
 
