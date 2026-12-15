@@ -1,9 +1,10 @@
 import type { Request, RequestHandler } from "express";
 import type { z } from "zod";
 
-interface RequestSchemas<Params, Body> {
+interface RequestSchemas<Params, Body, Query> {
   params?: z.ZodType<Params>;
   body?: z.ZodType<Body>;
+  query?: z.ZodType<Query>;
 }
 
 interface ValidationIssue {
@@ -13,9 +14,13 @@ interface ValidationIssue {
 
 // The handler is typed with the schemas' output, so a route does not compile
 // when its controller expects input the schemas do not produce.
-export function validate<Params = Request["params"], Body = unknown>(
-  schemas: RequestSchemas<Params, Body>,
-): RequestHandler<Params, unknown, Body> {
+export function validate<
+  Params = Request["params"],
+  Body = unknown,
+  Query = Request["query"],
+>(
+  schemas: RequestSchemas<Params, Body, Query>,
+): RequestHandler<Params, unknown, Body, Query> {
   return (req, res, next) => {
     const details: ValidationIssue[] = [];
 
@@ -34,6 +39,22 @@ export function validate<Params = Request["params"], Body = unknown>(
         // Downstream code only ever sees the parsed copy: trimmed, coerced,
         // and without the fields the schema does not know.
         req.body = parsed.data;
+      } else {
+        details.push(...toValidationIssues(parsed.error));
+      }
+    }
+
+    if (schemas.query) {
+      const parsed = schemas.query.safeParse(req.query);
+      if (parsed.success) {
+        // Express 5 defines req.query as a getter without a setter, so a plain
+        // assignment throws; an own property on this request shadows it.
+        Object.defineProperty(req, "query", {
+          value: parsed.data,
+          writable: true,
+          enumerable: true,
+          configurable: true,
+        });
       } else {
         details.push(...toValidationIssues(parsed.error));
       }

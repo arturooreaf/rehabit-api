@@ -1,4 +1,9 @@
-import type { NextFunction, Request, Response } from "express";
+import express, {
+  type NextFunction,
+  type Request,
+  type Response,
+} from "express";
+import request from "supertest";
 import { z } from "zod";
 import { validate } from "../../src/common/middlewares/validate.middleware";
 
@@ -95,5 +100,38 @@ describe("validate", () => {
 
     expect(next).toHaveBeenCalledTimes(1);
     expect(req.params).toEqual({ anything: "x" });
+  });
+
+  describe("with a query schema, in a real Express app", () => {
+    const querySchema = z.object({
+      page: z.coerce.number().int().positive(),
+    });
+
+    function appThatEchoesTheQuery() {
+      const app = express();
+      app.get("/", validate({ query: querySchema }), (req, res) => {
+        res.json(req.query);
+      });
+      return app;
+    }
+
+    it("hands the handler the parsed query instead of the raw strings", async () => {
+      const response = await request(appThatEchoesTheQuery()).get(
+        "/?page=3&sort=name",
+      );
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ page: 3 });
+    });
+
+    it("answers 400 naming the query field that is wrong", async () => {
+      const response = await request(appThatEchoesTheQuery()).get("/?page=0");
+
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual({
+        error: "Invalid input",
+        details: [{ path: "page", message: expect.any(String) }],
+      });
+    });
   });
 });
