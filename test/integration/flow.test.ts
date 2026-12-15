@@ -215,7 +215,10 @@ describe("two physios", () => {
       .send({ patient_id: marta.body.id, date: "2026-12-01T09:30:00.000Z" });
 
     expect(response.status).toBe(404);
-    expect(response.body).toEqual({ error: "Patient not found" });
+    expect(response.body).toEqual({
+      code: "patient_not_found",
+      message: "Patient not found",
+    });
     await expect(countRows("appointments")).resolves.toBe(0);
   });
 

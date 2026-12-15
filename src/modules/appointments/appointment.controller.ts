@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import * as appointmentService from "./appointment.service";
-import { logger } from "../../common/logger";
+import { sendError } from "../../common/http/errors";
 import type { IdParams } from "../../common/id.schema";
 import type {
   CreateAppointment,
@@ -8,106 +8,93 @@ import type {
 } from "./types/appointment.types";
 
 export async function getAppointments(req: Request, res: Response) {
-  try {
-    const ownerId = req.user?.userId;
-    if (!ownerId) {
-      return res.status(401).json({ error: "Not authenticated" });
-    }
-    const appointments = await appointmentService.listAppointments(ownerId);
-    res.status(200).json(appointments);
-  } catch (error) {
-    logger.error({ err: error }, "Error getting appointments");
-    res.status(500).json({ error: "Error getting appointments" });
+  const ownerId = req.user?.userId;
+  if (!ownerId) {
+    return sendError(res, 401, "not_authenticated", "Not authenticated");
   }
+  const appointments = await appointmentService.listAppointments(ownerId);
+  res.status(200).json(appointments);
 }
 
 export async function getAppointmentById(
   req: Request<IdParams>,
   res: Response,
 ) {
-  try {
-    const ownerId = req.user?.userId;
-    if (!ownerId) {
-      return res.status(401).json({ error: "Not authenticated" });
-    }
-    const appointment = await appointmentService.getAppointmentById(
-      req.params.id,
-      ownerId,
-    );
-    if (!appointment) {
-      return res.status(404).json({ error: "Appointment not found" });
-    }
-    res.status(200).json(appointment);
-  } catch (error) {
-    logger.error({ err: error }, "Error getting appointment");
-    res.status(500).json({ error: "Error getting appointment" });
+  const ownerId = req.user?.userId;
+  if (!ownerId) {
+    return sendError(res, 401, "not_authenticated", "Not authenticated");
   }
+  const result = await appointmentService.getAppointmentById(
+    req.params.id,
+    ownerId,
+  );
+  if (result.outcome === "not_found") {
+    return sendError(
+      res,
+      404,
+      "appointment_not_found",
+      "Appointment not found",
+    );
+  }
+  res.status(200).json(result.appointment);
 }
 
 export async function createAppointment(
   req: Request<unknown, unknown, CreateAppointment>,
   res: Response,
 ) {
-  try {
-    const ownerId = req.user?.userId;
-    if (!ownerId) {
-      return res.status(401).json({ error: "Not authenticated" });
-    }
-    const newAppointment = await appointmentService.createAppointment(
-      req.body,
-      ownerId,
-    );
-    // Another owner's patient answers the same 404 as a missing one.
-    if (!newAppointment) {
-      return res.status(404).json({ error: "Patient not found" });
-    }
-    res.status(201).json(newAppointment);
-  } catch (error) {
-    logger.error({ err: error }, "Error creating appointment");
-    res.status(500).json({ error: "Error creating appointment" });
+  const ownerId = req.user?.userId;
+  if (!ownerId) {
+    return sendError(res, 401, "not_authenticated", "Not authenticated");
   }
+  const result = await appointmentService.createAppointment(req.body, ownerId);
+  // Another owner's patient answers the same 404 as a missing one.
+  if (result.outcome === "patient_not_found") {
+    return sendError(res, 404, "patient_not_found", "Patient not found");
+  }
+  res.status(201).json(result.appointment);
 }
 
 export async function updateAppointment(
   req: Request<IdParams, unknown, UpdateAppointment>,
   res: Response,
 ) {
-  try {
-    const ownerId = req.user?.userId;
-    if (!ownerId) {
-      return res.status(401).json({ error: "Not authenticated" });
-    }
-    const updated = await appointmentService.updateAppointment(
-      req.params.id,
-      ownerId,
-      req.body,
-    );
-    if (!updated) {
-      return res.status(404).json({ error: "Appointment not found" });
-    }
-    res.status(200).json(updated);
-  } catch (error) {
-    logger.error({ err: error }, "Error updating appointment");
-    res.status(500).json({ error: "Error updating appointment" });
+  const ownerId = req.user?.userId;
+  if (!ownerId) {
+    return sendError(res, 401, "not_authenticated", "Not authenticated");
   }
+  const result = await appointmentService.updateAppointment(
+    req.params.id,
+    ownerId,
+    req.body,
+  );
+  if (result.outcome === "not_found") {
+    return sendError(
+      res,
+      404,
+      "appointment_not_found",
+      "Appointment not found",
+    );
+  }
+  res.status(200).json(result.appointment);
 }
 
 export async function deleteAppointment(req: Request<IdParams>, res: Response) {
-  try {
-    const ownerId = req.user?.userId;
-    if (!ownerId) {
-      return res.status(401).json({ error: "Not authenticated" });
-    }
-    const deleted = await appointmentService.deleteAppointment(
-      req.params.id,
-      ownerId,
-    );
-    if (!deleted) {
-      return res.status(404).json({ error: "Appointment not found" });
-    }
-    res.status(204).send();
-  } catch (error) {
-    logger.error({ err: error }, "Error deleting appointment");
-    res.status(500).json({ error: "Error deleting appointment" });
+  const ownerId = req.user?.userId;
+  if (!ownerId) {
+    return sendError(res, 401, "not_authenticated", "Not authenticated");
   }
+  const result = await appointmentService.deleteAppointment(
+    req.params.id,
+    ownerId,
+  );
+  if (result.outcome === "not_found") {
+    return sendError(
+      res,
+      404,
+      "appointment_not_found",
+      "Appointment not found",
+    );
+  }
+  res.status(204).send();
 }

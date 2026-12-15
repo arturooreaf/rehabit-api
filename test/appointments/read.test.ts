@@ -33,7 +33,10 @@ describe("GET /appointments/:id", () => {
     const response = await api().get("/appointments/999").set(signedInAs());
 
     expect(response.status).toBe(404);
-    expect(response.body).toEqual({ error: "Appointment not found" });
+    expect(response.body).toEqual({
+      code: "appointment_not_found",
+      message: "Appointment not found",
+    });
   });
 
   it("user B gets 404 reading user A's appointment", async () => {
@@ -44,7 +47,10 @@ describe("GET /appointments/:id", () => {
       .set(signedInAs(OTHER_DOCTOR_ID));
 
     expect(response.status).toBe(404);
-    expect(response.body).toEqual({ error: "Appointment not found" });
+    expect(response.body).toEqual({
+      code: "appointment_not_found",
+      message: "Appointment not found",
+    });
     expect(appointments.getById).toHaveBeenCalledWith(100, OTHER_DOCTOR_ID);
   });
 
@@ -67,7 +73,10 @@ describe("GET /appointments/:id", () => {
     const response = await api().get("/appointments/100").set(signedInAs());
 
     expect(response.status).toBe(500);
-    expect(response.body).toEqual({ error: "Error getting appointment" });
+    expect(response.body).toEqual({
+      code: "internal_error",
+      message: "Internal server error",
+    });
   });
 
   it("refuses a request without a token", async () => {

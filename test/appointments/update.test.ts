@@ -41,7 +41,10 @@ describe("PATCH /appointments/:id", () => {
       .send({ reason: "Follow-up" });
 
     expect(response.status).toBe(404);
-    expect(response.body).toEqual({ error: "Appointment not found" });
+    expect(response.body).toEqual({
+      code: "appointment_not_found",
+      message: "Appointment not found",
+    });
   });
 
   it("user B gets 404 updating user A's appointment", async () => {
@@ -53,7 +56,10 @@ describe("PATCH /appointments/:id", () => {
       .send({ reason: "Follow-up" });
 
     expect(response.status).toBe(404);
-    expect(response.body).toEqual({ error: "Appointment not found" });
+    expect(response.body).toEqual({
+      code: "appointment_not_found",
+      message: "Appointment not found",
+    });
     expect(appointments.update).toHaveBeenCalledWith(100, OTHER_DOCTOR_ID, {
       reason: "Follow-up",
     });
@@ -129,7 +135,10 @@ describe("PATCH /appointments/:id", () => {
       .send({ reason: "Follow-up" });
 
     expect(response.status).toBe(500);
-    expect(response.body).toEqual({ error: "Error updating appointment" });
+    expect(response.body).toEqual({
+      code: "internal_error",
+      message: "Internal server error",
+    });
   });
 
   it("refuses a request without a token", async () => {
