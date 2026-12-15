@@ -82,8 +82,18 @@ curl -X POST http://localhost:3000/auth/register \
 The response does not include the password hash. The repository returns the
 full row, but the service builds a view object with only the public fields.
 
+| Field      | Type   | Rules                                                     |
+| ---------- | ------ | --------------------------------------------------------- |
+| `email`    | string | A valid email, up to 100 characters. Trimmed, lowercased  |
+| `password` | string | 8 characters to 72 bytes (bcrypt ignores the rest). As is |
+| `name`     | string | 1 to 100 characters after trimming                        |
+
+**400 Bad Request** if a field breaks a rule (see section 6.5).
+
 **409 Conflict** with `{"error":"Email is already registered"}` if the email
-is already registered.
+is already registered, whatever its case: `Demo@Example.com` and
+`demo@example.com` are the same account. Two registrations of the same email
+at the same time also end in one `201` and one `409`.
 
 ### 2.2 Login
 
@@ -106,6 +116,9 @@ curl -X POST http://localhost:3000/auth/login \
 email does not exist and when the password does not match. The response is
 deliberately identical in both cases so registered users cannot be
 enumerated.
+
+**400 Bad Request** if `email` is not an email or `password` is empty. The
+email is trimmed and lowercased before the lookup.
 
 The `Set-Cookie` header of the answer carries the refresh token:
 `refreshToken=<sessionId>.<secret>; Path=/auth; HttpOnly; SameSite=Lax`.
@@ -190,8 +203,8 @@ curl http://localhost:3000/patients/1 -H "Authorization: Bearer $TOKEN"
 ```
 
 **404** with `{"error":"Patient not found"}` if it does not exist or belongs
-to another user. **400** with `{"error":"Id must be a number"}` if the
-identifier is not numeric.
+to another user. **400** if the id is not a positive whole number (`abc`,
+`0`, `-3`, `1.5`, `0x10` are all refused).
 
 ### Create
 
@@ -205,7 +218,7 @@ curl -X POST http://localhost:3000/patients \
 **201 Created** — returns the patient with its assigned `id`. The `owner_id`
 comes from the token, never from the body.
 
-**400 Bad Request** if the types are wrong. A validation middleware checks
+**400 Bad Request** if a field breaks a rule. The `validate` middleware checks
 the input before the request reaches the controller:
 
 ```bash
@@ -216,14 +229,24 @@ curl -X POST http://localhost:3000/patients \
 ```
 
 ```json
-{ "error": "Invalid data" }
+{
+  "error": "Invalid input",
+  "details": [
+    {
+      "path": "age",
+      "message": "Invalid input: expected number, received string"
+    }
+  ]
+}
 ```
 
-| Field       | Type   | Required |
-| ----------- | ------ | -------- |
-| `name`      | string | Yes      |
-| `age`       | number | Yes      |
-| `diagnosis` | string | No       |
+| Field       | Type    | Required | Rules                              |
+| ----------- | ------- | -------- | ---------------------------------- |
+| `name`      | string  | Yes      | 1 to 100 characters after trimming |
+| `age`       | integer | Yes      | 0 to 130                           |
+| `diagnosis` | string  | No       | 1 to 100 characters after trimming |
+
+Any other field, `owner_id` included, is ignored.
 
 ### Partial update
 
@@ -240,8 +263,9 @@ curl -X PATCH http://localhost:3000/patients/1 \
 The query uses `COALESCE`, so missing fields keep their previous value
 instead of being overwritten with null.
 
-**400** with `{"error":"Field is empty"}` if the body has none of the three
-fields, and `{"error":"Invalid data"}` if any of them has the wrong type.
+**400** if the body has none of the three fields (the issue has an empty
+`path`), if any of them breaks the rules of create, or if the id is not a
+positive whole number.
 **404** with `{"error":"Patient not found"}` if it does not exist or belongs
 to another user.
 
@@ -286,17 +310,21 @@ curl -X POST http://localhost:3000/appointments \
 
 **201 Created**
 
-| Field        | Type               | Required                  |
-| ------------ | ------------------ | ------------------------- |
-| `patient_id` | number             | Yes. One of your patients |
-| `date`       | ISO 8601 timestamp | Yes                       |
-| `reason`     | string             | No                        |
+| Field        | Type    | Required | Rules                                                                |
+| ------------ | ------- | -------- | -------------------------------------------------------------------- |
+| `patient_id` | integer | Yes      | A positive whole number. One of your patients                        |
+| `date`       | string  | Yes      | ISO 8601 with seconds and a zone: `2026-09-15T10:30:00Z` or `+02:00` |
+| `reason`     | string  | No       | 1 to 255 characters after trimming                                   |
+
+**400** if a field breaks a rule: a date without a time zone, an impossible
+date such as `2026-02-30T10:00:00Z`, or a `patient_id` sent as text.
 
 **404** with `{"error":"Patient not found"}` if the patient does not exist or
 belongs to another user.
 
-**404** with `{"error":"Appointment not found"}` and **400** with
-`{"error":"Id must be a number"}` on the `/:id` routes, as with patients.
+`PATCH /appointments/:id` takes `date` and `reason` with the same rules, and
+at least one of them. **404** with `{"error":"Appointment not found"}` and
+**400** for an invalid id on the `/:id` routes, as with patients.
 
 ---
 
@@ -314,14 +342,13 @@ curl -X POST http://localhost:3000/emails \
 **202 Accepted** with the `id` of the email: when Resend answers, the email
 is queued, not delivered.
 
-| Field     | Type   | Required |
-| --------- | ------ | -------- |
-| `to`      | string | Yes      |
-| `subject` | string | Yes      |
-| `text`    | string | Yes      |
+| Field     | Type   | Required | Rules                                 |
+| --------- | ------ | -------- | ------------------------------------- |
+| `to`      | string | Yes      | One valid email, up to 254 characters |
+| `subject` | string | Yes      | 1 to 200 characters after trimming    |
+| `text`    | string | Yes      | 1 to 10,000 characters after trimming |
 
-**400** with `Invalid data`, `Fields cannot be empty` or
-`Recipient is not a valid email`. **502** with `Could not send email` if the
+**400** if a field breaks a rule (see section 6.5). **502** with `Could not send email` if the
 email provider rejects it.
 
 ---
@@ -415,6 +442,26 @@ it harder to find real failures.
 | 500  | Internal error                                          |
 | 502  | An external service (the email provider) failed         |
 
+### 6.5 Invalid input
+
+Every route that takes an id or a body validates it with zod before it
+reaches the controller. Strings are trimmed, emails lowercased and unknown
+fields dropped. When something is wrong, the answer lists every problem at
+once, with the field it belongs to:
+
+```json
+{
+  "error": "Invalid input",
+  "details": [
+    { "path": "id", "message": "Must be a positive whole number" },
+    { "path": "age", "message": "Too big: expected number to be <=130" }
+  ]
+}
+```
+
+An empty `path` means the problem is the body as a whole, for example a
+`PATCH` without any field it knows. The rejected value is never sent back.
+
 ---
 
 ## 7. Troubleshooting
@@ -448,11 +495,6 @@ process, since the counter lives in memory.
 ---
 
 ## 8. Known limitations
-
-**Input validation.** Only `POST /patients`, `PATCH /patients/:id` and
-`POST /emails` validate the data they receive. The other endpoints, including
-registration, login and appointments, do not check types. The plan is to
-replace the manual checks with declarative validation schemas.
 
 **Error handling.** There is a global error handler, but it never runs
 because each controller catches its own exceptions and responds directly. The

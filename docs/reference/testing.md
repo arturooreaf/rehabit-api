@@ -20,12 +20,13 @@ The tests live in `test/`, outside `src/`, so the build never ships them.
 ```
 test/
 ├── setup-env.ts          fake env vars for the unit project
-├── helpers.ts            api(), tokenFor(), signedInAs(), bearer()...
+├── helpers.ts            api(), tokenFor(), signedInAs(), invalidInputAt()...
 ├── builders.ts           aPatient(), aUser()... valid objects with defaults
 ├── mocks.ts              pass-through rate limiters, fake Resend client
 ├── app/                  GET /, trace id, unknown route, /docs, CORS, bad JSON
+├── common/               validate middleware and id schema on their own
 ├── auth/                 register, login, token, rate limits, auth.service
-├── patients/             one file per route, plus the validation middlewares
+├── patients/             one file per route
 ├── appointments/         one file per route
 ├── emails/               POST /emails
 └── integration/
@@ -211,7 +212,7 @@ curl -i -X POST http://localhost:3000/patients \
   -d '{"name":"Ana","age":"thirty-four"}'
 ```
 
-`400` · `{"error":"Invalid data"}`
+`400` · `{"error":"Invalid input","details":[{"path":"age","message":"Invalid input: expected number, received string"}]}`
 
 ---
 
@@ -240,7 +241,7 @@ curl -i http://localhost:3000/patients/99999 -H "Authorization: Bearer $TOKEN"
 curl -i http://localhost:3000/patients/abc -H "Authorization: Bearer $TOKEN"
 ```
 
-`400` · `{"error":"Id must be a number"}`
+`400` · `{"error":"Invalid input","details":[{"path":"id","message":"Must be a positive whole number"}]}`. The same for `0`, `-3`, `1.5` or `0x10`.
 
 ---
 
