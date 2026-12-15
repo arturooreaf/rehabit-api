@@ -7,7 +7,11 @@ import type { NextFunction, Request, Response } from "express";
 // through a file. test/auth/rate-limits.test.ts tests the real ones.
 export function passThroughLimiters() {
   const pass = (_req: Request, _res: Response, next: NextFunction) => next();
-  return { authLimiter: pass, generalLimiter: pass };
+  return {
+    loginLimiter: pass,
+    registerLimiter: pass,
+    generalLimiter: pass,
+  };
 }
 
 // A fake Resend client: no email ever leaves the machine.
