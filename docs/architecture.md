@@ -60,8 +60,8 @@ status code is.
 | **Application** | `app.ts`                | mount middlewares and routers, export `app`    | open the port — that is why the tests work     |
 | **Middlewares** | `auth.middleware.ts`    | check before working; `next()` or cut it short | business logic                                 |
 | **Routes**      | `patient.routes.ts`     | map URL + method → controller                  | contain logic                                  |
-| **Controller**  | `patient.controller.ts` | read `req`, decide the status code, respond    | SQL, and knowing how a patient is stored       |
-| **Service**     | `patient.service.ts`    | business rules, business logs                  | touching `req`/`res`, knowing HTTP exists      |
+| **Controller**  | `patient.controller.ts` | read `req`, turn an outcome into a status code | SQL, knowing how a patient is stored, `catch`  |
+| **Service**     | `patient.service.ts`    | business rules, business logs, outcomes        | touching `req`/`res`, knowing HTTP exists      |
 | **Repository**  | `patient.repository.ts` | **the only one that runs SQL**                 | deciding status codes or business rules        |
 | **Types**       | `patient.types.ts`      | describe the shape of the data                 | nothing, it does not run (emits no JavaScript) |
 
@@ -159,8 +159,11 @@ In `app.ts`, this is the actual order:
    header and starts the `AsyncLocalStorage`.
 5. `generalLimiter` — limit of 100 requests per 15 min.
 6. The routes.
-7. `errorHandle` — last, because an error handler is only reached if
-   something blows up before it.
+7. `routeNotFound` — after every router, so it only answers what none of
+   them matched: `404 route_not_found` as JSON instead of Express's HTML
+   page.
+8. `errorHandle` — last, because an error handler is only reached if
+   something blows up before it (see [Errors](#errors)).
 
 ### Where authorization lives, and why in two places
 
@@ -178,9 +181,9 @@ In `app.ts`, this is the actual order:
   change, and every new query would have to remember the check.
 
 When the filter matches nothing, the repository returns `undefined` (or
-`false` for a delete) and the controller answers 404. It cannot tell, and
-does not try to tell, whether the row does not exist or belongs to someone
-else:
+`false` for a delete), the service turns it into `{ outcome: "not_found" }`
+and the controller answers `404 patient_not_found`. It cannot tell, and does
+not try to tell, whether the row does not exist or belongs to someone else:
 
 ```
 401 (no token)  →  400 (invalid id or body)  →  404 (not found for you)
@@ -192,7 +195,7 @@ else:
 
 Creating an appointment follows the same rule: the `INSERT ... SELECT` only
 inserts when the patient belongs to the caller, and otherwise the API
-answers `404 Patient not found`.
+answers `404 patient_not_found`.
 
 ---
 
@@ -218,9 +221,10 @@ module (`<module>.schemas.ts`). The middleware:
   unknown fields dropped. Controllers never see raw input. Express 5 makes
   `req.query` a getter with no setter, so the parsed query is set as an own
   property of the request instead of assigned. No route reads a query today.
-- on failure answers `400 { "error": "Invalid input", "details": [{ "path",
-"message" }] }` with every issue of params, body and query together. The rejected
-  value is never echoed back, so a password cannot end up in a response.
+- on failure answers `400 { "code": "invalid_input", "message": "Invalid
+input", "details": [{ "path", "message" }] }` with every issue of params,
+  body and query together. The rejected value is never echoed back, so a
+  password cannot end up in a response.
 - types its handler with the schemas' output, so a route does not compile if
   its controller expects something the schemas do not produce. The input
   types (`CreatePatientInput`, `LoginInput`...) are `z.infer` of the schemas.
@@ -229,6 +233,54 @@ The limits come from the database: string lengths match the `varchar`
 columns, and ids (`common/id.schema.ts`) must be plain decimal digits that fit
 an `integer` column, so `1.5`, `0x10`, `1e3` or `-3` answer 400 instead of
 reaching SQL.
+
+### Errors
+
+Every error the API sends has the same body, built by `sendError()` in
+`common/http/errors.ts`:
+
+```json
+{ "code": "patient_not_found", "message": "Patient not found" }
+```
+
+`code` is a stable `snake_case` string from the `ErrorCode` union, the same
+list as the `Error` schema in `openapi.yaml`. Clients branch on the code; the
+message is for people and may change. `invalid_input` also carries
+`details`.
+
+Expected results are not exceptions. A service returns an **outcome union**
+and the controller maps each outcome to a status and a code:
+
+```ts
+const result = await patientService.getPatientById(req.params.id, ownerId);
+if (result.outcome === "not_found") {
+  return sendError(res, 404, "patient_not_found", "Patient not found");
+}
+res.status(200).json(result.patient);
+```
+
+The compiler only lets the controller read `result.patient` after the
+`not_found` case is handled. Services throw only for failures nobody
+expects (the database is down, a bug), and controllers have **no
+`try/catch`**: Express 5 sends a rejected promise to `errorHandle`, which
+
+- passes the error on to Express when the response has already started
+  (`res.headersSent`), because only Express can close it cleanly;
+- answers `400 invalid_json` and `413 payload_too_large` for the errors
+  `express.json()` tags as `entity.parse.failed` and `entity.too.large`,
+  since those are the client's fault;
+- logs everything else with its trace id and answers
+  `500 internal_error` with a fixed message, so no SQL, stack or driver
+  message ever reaches the client.
+
+The 401s come from `authMiddleware` (`not_authenticated`, `invalid_token`)
+and from `/auth/refresh` (`session_expired`); the 429s from the rate
+limiters (`too_many_requests`).
+
+> **Contract change for the app.** Error bodies used to be
+> `{ "error": "..." }`. The front end only reads the status of an error
+> response (a 401), never its body, so it keeps working unchanged. New client
+> code should read `code`.
 
 ### Two repository details you need to be able to explain
 
@@ -306,7 +358,7 @@ Two security decisions live in there:
   `name`) and that is what reaches the controller. The `UserView` type
   **exists precisely to make it impossible** to leak the hash by accident.
 - **The same error for an unknown email and a wrong password.** Both cases
-  return `401 "Invalid credentials"`. If you said "that email does not
+  return `401 invalid_credentials`. If you said "that email does not
   exist", you would be confirming which emails are registered at a clinic.
 
 Both routes use `authLimiter` (5 attempts per 15 min, and only failed ones
@@ -336,6 +388,7 @@ created before a rule changes can still log in.
 | **Trace ID**             | `common/context.ts`         | `AsyncLocalStorage` carries a unique id per request, so a whole request can be followed across the logs                             |
 | **Logger**               | `common/logger.ts`          | Pino. `debug` level in development, `info` in production                                                                            |
 | **Typing of `req.user`** | `common/types/express.d.ts` | `declare global` + _declaration merging_ to add `user` to Express's `Request`                                                       |
+| **Error body**           | `common/http/errors.ts`     | `sendError()` and the `ErrorCode` union: every error leaves as `{ code, message }`, so no handler can invent another shape          |
 
 ---
 
@@ -344,21 +397,16 @@ created before a rule changes can still log in.
 These are not oversights: they have been identified and can be defended as
 such.
 
-1. **`errorHandle` is mounted but never reached.** Every controller has its
-   own `try/catch` that responds 500, so the error never reaches the global
-   handler. The right thing would be to remove the repeated `catch` blocks
-   and let the error bubble up — but that requires calling `next(error)`
-   everywhere, and it is a pending refactor.
-2. **The service imports the concrete repository** (the point from section 1:
+1. **The service imports the concrete repository** (the point from section 1:
    there is no dependency inversion). Practical consequence: the service can
    only be unit-tested without a real database by replacing the repository
    module with `jest.mock`, not by passing it a fake.
-3. **`patient.service.ts` uses `owner_Id`** (with a capital I) in
+2. **`patient.service.ts` uses `owner_Id`** (with a capital I) in
    `listPatients`. Neither snake_case nor camelCase: a leftover from a
    half-finished rename.
-4. **`X-Powered-By` is still enabled** — `app.disable("x-powered-by")` is
+3. **`X-Powered-By` is still enabled** — `app.disable("x-powered-by")` is
    missing.
-5. **`/docs` is public in production.** A conscious decision for a portfolio
+4. **`/docs` is public in production.** A conscious decision for a portfolio
    project; in a real healthcare API it would sit behind authentication.
 
 ---
@@ -388,6 +436,8 @@ probed. It also keeps the check in one place, the SQL `WHERE`, instead of a
 read in the controller followed by a write that could race with it.
 
 **What happens if the database goes down?**
-`pool.query` throws, the controller's `catch` captures it, it is logged with
-`logger.error` and the client gets a generic 500 — with no internal details,
-which is correct: the details go to the log, not to the client.
+`pool.query` throws, the rejected promise travels from the repository through
+the service and the controller to `errorHandle`, which logs it with
+`logger.error` and its trace id and answers `500 internal_error` — with no
+internal details, which is correct: the details go to the log, not to the
+client.
