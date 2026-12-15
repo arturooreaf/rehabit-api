@@ -30,3 +30,11 @@ export function expiredTokenFor(userId: number = DOCTOR_ID): string {
 export function tokenSignedWithAnotherSecret(userId: number = DOCTOR_ID) {
   return jwt.sign({ userId }, "not-the-api-secret", { expiresIn: "1h" });
 }
+
+// The 400 body of the validate middleware, with one issue per given path.
+export function invalidInputAt(...paths: string[]) {
+  return {
+    error: "Invalid input",
+    details: paths.map((path) => ({ path, message: expect.any(String) })),
+  };
+}

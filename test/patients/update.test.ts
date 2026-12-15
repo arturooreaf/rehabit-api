@@ -3,7 +3,13 @@ jest.mock("../../src/common/middlewares/rateLimit.middleware", () =>
 );
 jest.mock("../../src/modules/patients/infra/repositories/patient.repository");
 
-import { api, DOCTOR_ID, OTHER_DOCTOR_ID, signedInAs } from "../helpers";
+import {
+  api,
+  DOCTOR_ID,
+  invalidInputAt,
+  OTHER_DOCTOR_ID,
+  signedInAs,
+} from "../helpers";
 import { aPatient } from "../builders";
 import { patients } from "./helpers";
 
@@ -61,29 +67,50 @@ describe("PATCH /patients/:id", () => {
     });
   });
 
-  it("answers 400 when there is nothing to update", async () => {
-    const response = await api()
-      .patch("/patients/10")
-      .set(signedInAs())
-      .send({});
+  it.each([
+    ["an empty body", {}],
+    ["only fields it does not know", { nickname: "Martita", owner_id: 2 }],
+  ])(
+    "answers 400 for %s, as there is nothing to update",
+    async (_case, body) => {
+      const response = await api()
+        .patch("/patients/10")
+        .set(signedInAs())
+        .send(body);
 
-    expect(response.status).toBe(400);
-    expect(response.body).toEqual({ error: "Field is empty" });
-    expect(patients.update).not.toHaveBeenCalled();
-  });
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual(invalidInputAt(""));
+      expect(patients.update).not.toHaveBeenCalled();
+    },
+  );
 
   it.each([
-    ["a name that is a number", { name: 123 }],
-    ["an age written in words", { age: "forty-three" }],
-    ["a diagnosis that is a list", { diagnosis: ["a", "b"] }],
-  ])("answers 400 for %s", async (_case, body) => {
+    ["a name that is a number", { name: 123 }, "name"],
+    ["a null name", { name: null }, "name"],
+    ["a name made only of spaces", { name: "  " }, "name"],
+    ["a name of 101 characters", { name: "M".repeat(101) }, "name"],
+    ["an age written in words", { age: "forty-three" }, "age"],
+    ["an age over 130", { age: 131 }, "age"],
+    ["a diagnosis that is a list", { diagnosis: ["a", "b"] }, "diagnosis"],
+  ])("answers 400 for %s", async (_case, body, field) => {
     const response = await api()
       .patch("/patients/10")
       .set(signedInAs())
       .send(body);
 
     expect(response.status).toBe(400);
-    expect(response.body).toEqual({ error: "Invalid data" });
+    expect(response.body).toEqual(invalidInputAt(field));
+    expect(patients.update).not.toHaveBeenCalled();
+  });
+
+  it("answers 400 for both a bad id and a bad body at once", async () => {
+    const response = await api()
+      .patch("/patients/1.5")
+      .set(signedInAs())
+      .send({ age: -1 });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual(invalidInputAt("id", "age"));
     expect(patients.update).not.toHaveBeenCalled();
   });
 
@@ -94,6 +121,7 @@ describe("PATCH /patients/:id", () => {
       .send({ age: 43 });
 
     expect(response.status).toBe(400);
+    expect(response.body).toEqual(invalidInputAt("id"));
     expect(patients.update).not.toHaveBeenCalled();
   });
 
