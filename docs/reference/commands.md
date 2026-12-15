@@ -295,7 +295,7 @@ Use it:
 curl http://localhost:3000/patients -H "Authorization: Bearer $TOKEN"
 ```
 
-The token expires after one hour. If you get 401 on everything, repeat the
+The token expires after 15 minutes. If you get 401 on everything, repeat the
 previous step.
 
 ---
