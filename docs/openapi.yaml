@@ -576,7 +576,9 @@ components:
       content:
         application/json:
           schema:
-            oneOf:
+            # anyOf, not oneOf: an invalid_input body is also a valid Error,
+            # so with oneOf it would match both and fail validation.
+            anyOf:
               - $ref: "#/components/schemas/ValidationError"
               - $ref: "#/components/schemas/Error"
           examples:
