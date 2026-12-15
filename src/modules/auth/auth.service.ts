@@ -165,7 +165,10 @@ function toUserView(user: User): UserView {
 }
 
 function signAccessToken(userId: number, sessionId: string): string {
-  return jwt.sign({ userId, sessionId }, env.JWT_SECRET, { expiresIn: "15m" });
+  return jwt.sign({ userId, sessionId }, env.JWT_SECRET, {
+    algorithm: "HS256",
+    expiresIn: "15m",
+  });
 }
 
 function refreshTokenExpiry(): Date {

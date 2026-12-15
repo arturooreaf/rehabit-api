@@ -56,6 +56,17 @@ describe("POST /auth/login", () => {
     expect(payload.exp! - payload.iat!).toBe(15 * 60);
   });
 
+  it("signs the token with HS256", async () => {
+    givenUsers(await aUserWithPassword(PASSWORD, { id: 7, email }));
+
+    const response = await api()
+      .post("/auth/login")
+      .send({ email, password: PASSWORD });
+
+    const decoded = jwt.decode(response.body.token, { complete: true });
+    expect(decoded?.header.alg).toBe("HS256");
+  });
+
   it("sets the refresh token in an httpOnly cookie that only goes to /auth", async () => {
     givenUsers(await aUserWithPassword(PASSWORD, { id: 7, email }));
 
