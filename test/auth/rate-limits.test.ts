@@ -12,7 +12,7 @@ import {
 
 const email = "laura.fisio@example.com";
 
-// The limiters count per IP. app.ts trusts one proxy, so X-Forwarded-For
+// The limiters count per IP. test/setup-env.ts trusts one proxy, so X-Forwarded-For
 // sets the client IP: each test uses its own IP and starts from zero.
 let nextIp = 1;
 const fromANewIp = () => ({ "X-Forwarded-For": `203.0.113.${nextIp++}` });

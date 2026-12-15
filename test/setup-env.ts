@@ -8,6 +8,8 @@ import { randomBytes } from "node:crypto";
 Object.assign(process.env, {
   NODE_ENV: "test",
   LOG_LEVEL: "silent",
+  // Like Render: one proxy, so X-Forwarded-For gives each test its own IP.
+  TRUST_PROXY: "1",
   JWT_SECRET: randomBytes(32).toString("hex"),
   CORS_ORIGIN: "http://localhost:5173,http://localhost:4173",
   DATABASE_URL: "postgres://nobody:nothing@127.0.0.1:1/not_a_database",

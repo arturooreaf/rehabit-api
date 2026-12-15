@@ -13,10 +13,12 @@ import swaggerUi from "swagger-ui-express";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import YAML from "yaml";
+import { env } from "./common/config/env";
 const app = express();
-// On Render the request comes through a proxy: without this, the rate limiter
-// would see the proxy IP and every user would share the same limit
-app.set("trust proxy", 1);
+// Behind a proxy (Render) the limiters would otherwise see the proxy IP and
+// every user would share one limit; with no proxy, trusting X-Forwarded-For
+// would let a client choose its own IP.
+app.set("trust proxy", env.TRUST_PROXY);
 
 app.use(corsMiddleware);
 app.use(express.json());
