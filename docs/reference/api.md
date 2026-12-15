@@ -198,7 +198,7 @@ curl http://localhost:3000/patients/1 -H "Authorization: Bearer $TOKEN"
   "name": "Ana Ruiz",
   "age": 34,
   "diagnosis": "Low back pain",
-  "owner_id": 3
+  "ownerId": 3
 }
 ```
 
@@ -215,7 +215,7 @@ curl -X POST http://localhost:3000/patients \
   -d '{"name":"Ana Ruiz","age":34,"diagnosis":"Low back pain"}'
 ```
 
-**201 Created** — returns the patient with its assigned `id`. The `owner_id`
+**201 Created** — returns the patient with its assigned `id`. The `ownerId`
 comes from the token, never from the body.
 
 **400 Bad Request** if a field breaks a rule. The `validate` middleware checks
@@ -247,7 +247,7 @@ curl -X POST http://localhost:3000/patients \
 | `age`       | integer | Yes      | 0 to 130                           |
 | `diagnosis` | string  | No       | 1 to 100 characters after trimming |
 
-Any other field, `owner_id` included, is ignored.
+Any other field, `ownerId` included, is ignored.
 
 ### Partial update
 
@@ -258,11 +258,9 @@ curl -X PATCH http://localhost:3000/patients/1 \
   -d '{"diagnosis":"Discharged"}'
 ```
 
-**200 OK** — returns the patient (`id`, `name`, `age`, `diagnosis`; without
-`owner_id`), with the other fields untouched.
-
-The query uses `COALESCE`, so missing fields keep their previous value
-instead of being overwritten with null.
+**200 OK** — returns the whole patient, `ownerId` included. Only the fields
+sent change; the others keep their value. Send `"diagnosis": null` to clear
+the diagnosis.
 
 **400** if the body has none of the three fields (the issue has an empty
 `path`), if any of them breaks the rules of create, or if the id is not a
@@ -306,25 +304,34 @@ one that does not exist.
 curl -X POST http://localhost:3000/appointments \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"patient_id":1,"date":"2026-09-15T10:30:00Z","reason":"Follow-up"}'
+  -d '{"patientId":1,"date":"2026-09-15T10:30:00Z","reason":"Follow-up"}'
 ```
 
 **201 Created**
 
-| Field        | Type    | Required | Rules                                                                |
-| ------------ | ------- | -------- | -------------------------------------------------------------------- |
-| `patient_id` | integer | Yes      | A positive whole number. One of your patients                        |
-| `date`       | string  | Yes      | ISO 8601 with seconds and a zone: `2026-09-15T10:30:00Z` or `+02:00` |
-| `reason`     | string  | No       | 1 to 255 characters after trimming                                   |
+```json
+{
+  "id": 1,
+  "patientId": 1,
+  "date": "2026-09-15T10:30:00.000Z",
+  "reason": "Follow-up"
+}
+```
+
+| Field       | Type    | Required | Rules                                                                |
+| ----------- | ------- | -------- | -------------------------------------------------------------------- |
+| `patientId` | integer | Yes      | A positive whole number. One of your patients                        |
+| `date`      | string  | Yes      | ISO 8601 with seconds and a zone: `2026-09-15T10:30:00Z` or `+02:00` |
+| `reason`    | string  | No       | 1 to 255 characters after trimming                                   |
 
 **400** if a field breaks a rule: a date without a time zone, an impossible
-date such as `2026-02-30T10:00:00Z`, or a `patient_id` sent as text.
+date such as `2026-02-30T10:00:00Z`, or a `patientId` sent as text.
 
 **404** with code `patient_not_found` if the patient does not exist or
 belongs to another user.
 
 `PATCH /appointments/:id` takes `date` and `reason` with the same rules, and
-at least one of them. **404** with code `appointment_not_found` and
+at least one of them. `"reason": null` clears the reason. **404** with code `appointment_not_found` and
 **400** for an invalid id on the `/:id` routes, as with patients.
 
 ---
