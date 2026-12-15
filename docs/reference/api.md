@@ -498,8 +498,9 @@ for people, which may change.
 Under `/patients`, `/appointments` and `/emails` the token is checked before
 anything else, so an unknown path there answers 401 to a caller without one.
 
-> Before this, error bodies were `{ "error": "..." }`. The app only reads the
-> status of an error response, never its body, so it was not affected.
+> Before this, error bodies were `{ "error": "..." }`. The app decides on the
+> status (401, 409), and where it shows an error to the user it reads
+> `message` with `error` as a fallback, so both shapes work.
 
 ---
 

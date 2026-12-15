@@ -278,9 +278,11 @@ and from `/auth/refresh` (`session_expired`); the 429s from the rate
 limiters (`too_many_requests`).
 
 > **Contract change for the app.** Error bodies used to be
-> `{ "error": "..." }`. The front end only reads the status of an error
-> response (a 401), never its body, so it keeps working unchanged. New client
-> code should read `code`.
+> `{ "error": "..." }`. The front end decides on the status (401 for wrong
+> credentials or an ended session, 409 for a taken email), never on the old
+> `error` text. Where it shows a message to the user, it reads `message` and
+> falls back to `error`, so it works with both shapes. New client code
+> should branch on `code`.
 
 ### Two repository details you need to be able to explain
 
