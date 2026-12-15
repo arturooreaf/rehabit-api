@@ -5,7 +5,13 @@ jest.mock(
   "../../src/modules/appointments/infra/repositories/appointment.repository",
 );
 
-import { api, DOCTOR_ID, OTHER_DOCTOR_ID, signedInAs } from "../helpers";
+import {
+  api,
+  DOCTOR_ID,
+  invalidInputAt,
+  OTHER_DOCTOR_ID,
+  signedInAs,
+} from "../helpers";
 import { anAppointment } from "../builders";
 import { appointments, asJson } from "./helpers";
 
@@ -85,10 +91,92 @@ describe("POST /appointments", () => {
     );
   });
 
-  // Found while writing these tests: appointments have no validation
-  // middleware yet (patients and emails do), so a bad body reaches SQL.
-  it.todo("answers 400 when patient_id or date is missing");
-  it.todo("answers 400 for a date that is not a valid ISO date");
+  it("trims the reason before saving it", async () => {
+    appointments.create.mockResolvedValue(anAppointment());
+
+    await api()
+      .post("/appointments")
+      .set(signedInAs())
+      .send({ ...validBody, reason: "  First physiotherapy session " });
+
+    expect(appointments.create).toHaveBeenCalledWith(validBody, DOCTOR_ID);
+  });
+
+  it.each([
+    ["a time zone offset", "2026-12-01T10:30:00+01:00"],
+    ["no milliseconds", "2026-12-01T09:30:00Z"],
+    ["29 February of a leap year", "2028-02-29T09:30:00Z"],
+  ])("accepts a date with %s", async (_case, date) => {
+    appointments.create.mockResolvedValue(anAppointment());
+
+    const response = await api()
+      .post("/appointments")
+      .set(signedInAs())
+      .send({ ...validBody, date });
+
+    expect(response.status).toBe(201);
+  });
+
+  it("accepts a reason of exactly 255 characters", async () => {
+    appointments.create.mockResolvedValue(anAppointment());
+
+    const response = await api()
+      .post("/appointments")
+      .set(signedInAs())
+      .send({ ...validBody, reason: "r".repeat(255) });
+
+    expect(response.status).toBe(201);
+  });
+
+  it("answers 400 with every invalid field when the body is empty", async () => {
+    const response = await api()
+      .post("/appointments")
+      .set(signedInAs())
+      .send({});
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual(invalidInputAt("patient_id", "date"));
+    expect(appointments.create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["no patient_id", { patient_id: undefined }, "patient_id"],
+    ["a null patient_id", { patient_id: null }, "patient_id"],
+    ["a patient_id sent as text", { patient_id: "10" }, "patient_id"],
+    ["a patient_id of 0", { patient_id: 0 }, "patient_id"],
+    ["a negative patient_id", { patient_id: -1 }, "patient_id"],
+    ["a decimal patient_id", { patient_id: 1.5 }, "patient_id"],
+    [
+      "a patient_id past the integer column",
+      { patient_id: 2 ** 31 },
+      "patient_id",
+    ],
+    ["no date", { date: undefined }, "date"],
+    ["a null date", { date: null }, "date"],
+    ["a date that is a number", { date: 1796117400000 }, "date"],
+    ["a date in words", { date: "next Monday" }, "date"],
+    ["a date without a time", { date: "2026-12-01" }, "date"],
+    ["a date without a time zone", { date: "2026-12-01T09:30:00" }, "date"],
+    ["30 February", { date: "2026-02-30T09:30:00Z" }, "date"],
+    ["the hour 25", { date: "2026-12-01T25:00:00Z" }, "date"],
+    ["the year 0", { date: "0000-01-01T00:00:00Z" }, "date"],
+    ["an empty reason", { reason: "" }, "reason"],
+    ["a reason made only of spaces", { reason: "   " }, "reason"],
+    ["a reason of 256 characters", { reason: "r".repeat(256) }, "reason"],
+    ["a reason that is a number", { reason: 7 }, "reason"],
+  ])(
+    "answers 400 for %s, without saving anything",
+    async (_case, change, field) => {
+      const response = await api()
+        .post("/appointments")
+        .set(signedInAs())
+        .send({ ...validBody, ...change });
+
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual(invalidInputAt(field));
+      expect(appointments.create).not.toHaveBeenCalled();
+    },
+  );
 
   it("refuses a request without a token", async () => {
     const response = await api().post("/appointments").send(validBody);

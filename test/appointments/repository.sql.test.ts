@@ -15,7 +15,7 @@ function lastQuery(spy: ReturnType<typeof spyOnPoolQuery>) {
   return { sql, params };
 }
 
-const aDate = new Date("2026-12-01T09:30:00.000Z");
+const aDate = "2026-12-01T09:30:00.000Z";
 
 describe("appointment repository SQL", () => {
   it.each([
