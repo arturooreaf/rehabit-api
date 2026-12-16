@@ -41,4 +41,5 @@ export type RefreshResult =
       refreshToken: string;
       sessionExpiresAt: Date;
     }
+  | { outcome: "refreshed_within_grace"; token: string }
   | { outcome: "invalid" };

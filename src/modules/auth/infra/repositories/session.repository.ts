@@ -5,6 +5,8 @@ interface SessionRow {
   id: string;
   user_id: number;
   refresh_token_hash: string;
+  previous_refresh_token_hash: string | null;
+  rotated_at: Date | null;
   expires_at: Date;
   revoked_at: Date | null;
   last_used_at: Date | null;
@@ -17,6 +19,8 @@ function toSession(row: SessionRow): Session {
     id: row.id,
     userId: row.user_id,
     refreshTokenHash: row.refresh_token_hash,
+    previousRefreshTokenHash: row.previous_refresh_token_hash,
+    rotatedAt: row.rotated_at,
     expiresAt: row.expires_at,
     revokedAt: row.revoked_at,
     lastUsedAt: row.last_used_at,
@@ -29,7 +33,8 @@ export async function create(newSession: CreateSessionInput): Promise<Session> {
   const result = await pool.query<SessionRow>(
     `INSERT INTO sessions (user_id, refresh_token_hash, expires_at)
      VALUES ($1, $2, $3)
-     RETURNING id, user_id, refresh_token_hash, expires_at,
+     RETURNING id, user_id, refresh_token_hash, previous_refresh_token_hash,
+              rotated_at, expires_at,
               revoked_at, last_used_at, created_at, updated_at`,
     [newSession.userId, newSession.refreshTokenHash, newSession.expiresAt],
   );
@@ -44,7 +49,8 @@ export async function findById(
   sessionId: string,
 ): Promise<Session | undefined> {
   const result = await pool.query<SessionRow>(
-    `SELECT id, user_id, refresh_token_hash, expires_at,
+    `SELECT id, user_id, refresh_token_hash, previous_refresh_token_hash,
+            rotated_at, expires_at,
             revoked_at, last_used_at, created_at, updated_at
      FROM sessions
      WHERE id = $1`,
@@ -64,14 +70,17 @@ export async function rotate(
 ): Promise<Session | undefined> {
   const result = await pool.query<SessionRow>(
     `UPDATE sessions
-     SET refresh_token_hash = $3,
+     SET previous_refresh_token_hash = refresh_token_hash,
+         refresh_token_hash = $3,
+         rotated_at = now(),
          last_used_at = now(),
          updated_at = now()
      WHERE id = $1
        AND refresh_token_hash = $2
        AND revoked_at IS NULL
        AND expires_at > now()
-     RETURNING id, user_id, refresh_token_hash, expires_at,
+     RETURNING id, user_id, refresh_token_hash, previous_refresh_token_hash,
+              rotated_at, expires_at,
               revoked_at, last_used_at, created_at, updated_at`,
     [sessionId, oldRefreshTokenHash, newRefreshTokenHash],
   );
