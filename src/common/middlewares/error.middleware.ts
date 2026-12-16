@@ -8,15 +8,11 @@ function errorHandler(
   res: Response,
   next: NextFunction,
 ) {
-  // Half a response is already on the wire: only Express's default handler
-  // can still close the connection cleanly.
   if (res.headersSent) {
     next(err);
     return;
   }
 
-  // express.json() tags its own errors with a type; they are the client's
-  // fault, so they get a 4xx instead of the 500 below.
   const bodyParserType = errorType(err);
   if (bodyParserType === "entity.parse.failed") {
     sendError(res, 400, "invalid_json", "The request body is not valid JSON");

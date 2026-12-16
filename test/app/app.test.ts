@@ -98,8 +98,6 @@ describe("an unknown route", () => {
     expect(response.body.code).toBe("route_not_found");
   });
 
-  // The routers that need a token check it first, so an unknown path under
-  // them answers 401 to a stranger instead of revealing what is not there.
   it("answers 401, not 404, to an unknown path under a protected router", async () => {
     const response = await api().get("/patients/1/notes");
 

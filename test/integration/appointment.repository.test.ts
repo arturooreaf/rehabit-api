@@ -12,7 +12,6 @@ import {
 beforeEach(resetDatabase);
 afterAll(() => pool.end());
 
-// Laura owns Marta; Pablo is another physio with no patients of his own.
 async function twoPhysiosAndLaurasPatient() {
   const laura = await insertUser();
   const pablo = await insertUser();
@@ -89,7 +88,7 @@ describe("appointmentRepository.create", () => {
       ),
     );
 
-    expect(code).toBe("23502"); // not_null_violation
+    expect(code).toBe("23502");
   });
 });
 

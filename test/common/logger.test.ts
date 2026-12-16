@@ -2,8 +2,6 @@ import { Writable } from "node:stream";
 import pino from "pino";
 import { logRedaction } from "../../src/common/logger";
 
-// A logger with the API's redaction that writes into a string, so the test
-// reads exactly what would reach the log files.
 function logOnce(fields: object): string {
   let written = "";
   const sink = new Writable({

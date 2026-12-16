@@ -47,8 +47,6 @@ export async function register(
       name: input.name,
     });
   } catch (error) {
-    // Two registrations of the same email can both pass findByEmail; the
-    // unique index lets only one INSERT through.
     if (isUniqueViolation(error)) {
       logger.warn("Registration rejected: email registered concurrently");
       return { outcome: "email_taken" };
@@ -206,7 +204,6 @@ function refreshedWithinGrace(session: Session): RefreshResult {
   };
 }
 
-// Only what the client may see: the password hash never leaves the service.
 function toUserView(user: User): UserView {
   return { id: user.id, email: user.email, name: user.name };
 }

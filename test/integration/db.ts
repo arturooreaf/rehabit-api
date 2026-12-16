@@ -3,16 +3,12 @@ import type { CreatePatientInput } from "../../src/modules/patients/types/patien
 
 export { pool };
 
-// Empties every table and restarts the ids at 1, so each test starts from
-// the same clean database. setup-env.ts guarantees this is a *_test database.
 export async function resetDatabase(): Promise<void> {
   await pool.query(
     "TRUNCATE TABLE sessions, appointments, patients, users RESTART IDENTITY CASCADE",
   );
 }
 
-// Inserts straight into the tables (Arrange), without going through the code
-// under test.
 let emailCounter = 0;
 export async function insertUser(
   overrides: { email?: string; passwordHash?: string; name?: string } = {},
@@ -75,7 +71,6 @@ export async function countRows(
   return result.rows[0].n as number;
 }
 
-// A PostgreSQL error code, e.g. 23505 = unique violation.
 export async function pgErrorCode(promise: Promise<unknown>): Promise<string> {
   try {
     await promise;

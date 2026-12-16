@@ -1,4 +1,3 @@
-// No limiter mock here: this file tests the REAL rate limiters.
 jest.mock("../../src/modules/auth/infra/repositories/user.repository");
 jest.mock("../../src/modules/auth/infra/repositories/session.repository");
 
@@ -14,8 +13,6 @@ import {
 
 const email = "laura.fisio@example.com";
 
-// The limiters count per IP. test/setup-env.ts trusts one proxy, so X-Forwarded-For
-// sets the client IP: each test uses its own IP and starts from zero.
 let nextIp = 1;
 const fromANewIp = () => ({ "X-Forwarded-For": `203.0.113.${nextIp++}` });
 
