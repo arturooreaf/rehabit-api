@@ -1,6 +1,5 @@
 import { parseEnv } from "../../src/common/config/env";
 
-// Invented values: only their shape matters here.
 const validEnv = {
   JWT_SECRET: "a".repeat(32),
   DATABASE_URL: "postgres://physio:secret@localhost:5432/rehabit_dev",

@@ -2,7 +2,6 @@ import pino from "pino";
 import { requestContext } from "./context";
 import { env } from "./config/env";
 
-// Exported so a test can prove each path really hides its value.
 export const logRedaction = {
   paths: [
     "password",
@@ -24,15 +23,12 @@ export const logRedaction = {
     "refreshTokenHash",
     "*.refreshTokenHash",
     "*.refresh_token_hash",
-    // PostgreSQL puts the offending values in detail ("Key (email)=(...)
-    // already exists"): the code and constraint are enough to debug.
     "err.detail",
   ],
   censor: "[REDACTED]",
 };
 
 export const logger = pino({
-  // LOG_LEVEL lets the tests run silently (see test/setup-env.ts)
   level: env.LOG_LEVEL ?? (env.NODE_ENV === "production" ? "info" : "debug"),
   mixin() {
     const store = requestContext.getStore();

@@ -1,4 +1,3 @@
-// No limiter mock: the real login limiter, with the app trusting no proxy.
 jest.mock("../../src/common/config/env", () => {
   const actual = jest.requireActual("../../src/common/config/env");
   return { ...actual, env: { ...actual.env, TRUST_PROXY: false } };
