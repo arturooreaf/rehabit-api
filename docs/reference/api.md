@@ -348,26 +348,9 @@ at least one of them. `"reason": null` clears the reason. **404** with code `app
 
 ## 5. Emails
 
-`POST /emails` sends an email through Resend. It requires a token.
-
-```bash
-curl -X POST http://localhost:3000/emails \
-  -H "Authorization: Bearer $TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"to":"patient@example.com","subject":"Your appointment","text":"See you on Monday at 10:30."}'
-```
-
-**202 Accepted** with the `id` of the email: when Resend answers, the email
-is queued, not delivered.
-
-| Field     | Type   | Required | Rules                                 |
-| --------- | ------ | -------- | ------------------------------------- |
-| `to`      | string | Yes      | One valid email, up to 254 characters |
-| `subject` | string | Yes      | 1 to 200 characters after trimming    |
-| `text`    | string | Yes      | 1 to 10,000 characters after trimming |
-
-**400** if a field breaks a rule (see section 6.5). **502** with code `email_not_sent` if the
-email provider rejects it.
+There is no email endpoint. Sending an email is internal: a service calls
+`sendEmail()` from `src/common/email/email.ts` with a fixed message, so no
+client can choose who receives an email or what it says.
 
 ---
 
@@ -526,9 +509,8 @@ for people, which may change.
 | 413    | `payload_too_large`     | The JSON body is over 100 kB                             |
 | 429    | `too_many_requests`     | A rate limit was reached                                 |
 | 500    | `internal_error`        | Anything unexpected; the details are only in the log     |
-| 502    | `email_not_sent`        | The email provider rejected the email                    |
 
-Under `/patients`, `/appointments` and `/emails` the token is checked before
+Under `/patients` and `/appointments` the token is checked before
 anything else, so an unknown path there answers 401 to a caller without one.
 
 > Before this, error bodies were `{ "error": "..." }`. The app decides on the

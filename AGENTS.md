@@ -39,7 +39,8 @@ How the code is today: [`docs/architecture.md`](docs/architecture.md). Decisions
 - **repository**: the only layer with SQL. Parameterized queries, explicit columns, maps rows to `camelCase` types
 - `src/common/` is cross-cutting (config, logger, context, generic middlewares) and **never imports from a module**
 - A module may call another module's **service**, never its repository
-- Modules today: `auth`, `patients`, `appointments`, `email`
+- Modules today: `auth`, `patients`, `appointments`
+- External services with no route of their own live in `src/common/` (email: `src/common/email/`), and only services call them
 
 ## Stack
 

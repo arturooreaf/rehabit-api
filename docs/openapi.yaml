@@ -33,8 +33,8 @@ info:
 
     A request body that is not valid JSON answers `400 invalid_json`, and one
     over 100 kB answers `413 payload_too_large`. A path or method the API does
-    not have answers `404 route_not_found`; under `/patients`, `/appointments`
-    and `/emails` the token is checked first, so a caller without one gets 401.
+    not have answers `404 route_not_found`; under `/patients` and `/appointments`
+    the token is checked first, so a caller without one gets 401.
     Any unexpected failure answers `500 internal_error` with no details.
 
 servers:
@@ -52,7 +52,6 @@ tags:
   - name: Auth
   - name: Patients
   - name: Appointments
-  - name: Email
 
 paths:
   # ─────────────────────────────────────────────────────────────
@@ -478,53 +477,6 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
 
-  # ───────────────────────────── EMAIL ─────────────────────────
-  /emails:
-    post:
-      tags: [Email]
-      summary: Send an email
-      description: |
-        Sends an email through Resend.
-
-        Returns **202**, not 201: when Resend answers, the email is queued,
-        not delivered. Delivery cannot be guaranteed.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/SendEmailInput"
-      responses:
-        "202":
-          description: Email accepted for delivery
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SendEmailResult"
-        "400":
-          $ref: "#/components/responses/InvalidInput"
-        "413":
-          $ref: "#/components/responses/PayloadTooLarge"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "429":
-          $ref: "#/components/responses/GeneralTooManyRequests"
-        "502":
-          description: |
-            The email provider rejected the message.
-
-            502, not 500: the failure is in a service this API depends on,
-            not in this API.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-              example:
-                code: email_not_sent
-                message: Could not send email
-        "500":
-          $ref: "#/components/responses/InternalError"
-
 # ═════════════════════════════════════════════════════════════════
 # Reusable pieces. Defined once and referenced with $ref.
 # ═════════════════════════════════════════════════════════════════
@@ -730,7 +682,6 @@ components:
             - origin_not_allowed
             - patient_not_found
             - appointment_not_found
-            - email_not_sent
             - route_not_found
             - too_many_requests
             - internal_error
@@ -954,33 +905,3 @@ components:
           example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
         user:
           $ref: "#/components/schemas/UserView"
-
-    # ── Email ──
-    SendEmailInput:
-      type: object
-      required: [to, subject, text]
-      properties:
-        to:
-          type: string
-          format: email
-          description: A single address
-          maxLength: 254
-          example: patient@example.com
-        subject:
-          type: string
-          minLength: 1
-          maxLength: 200
-          example: Appointment reminder
-        text:
-          type: string
-          minLength: 1
-          maxLength: 10000
-          example: This is a reminder of your physiotherapy session on 15 September at 10:30.
-
-    SendEmailResult:
-      type: object
-      properties:
-        id:
-          type: string
-          description: Identifier returned by the email provider
-          example: 4ef9bc1a-0f3e-4c2b-9d81-2f5a7c3e1b64
