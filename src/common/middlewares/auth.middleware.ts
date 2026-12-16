@@ -19,9 +19,6 @@ export function authMiddleware(
     return;
   }
 
-  // Pinning the algorithm stops a token from choosing how it is checked
-  // ("none", or another family). The payload is checked too: a valid
-  // signature only proves who signed it, not that it has the expected shape.
   const accessTokenPayloadSchema = z.object({
     userId: z.number().int().positive(),
     sessionId: z.uuid().exactOptional(),

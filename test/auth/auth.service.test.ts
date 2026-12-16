@@ -103,7 +103,6 @@ describe("authService.login", () => {
       expect(compare).toHaveBeenCalledTimes(1);
       const [password, hash] = compare.mock.calls[0] ?? [];
       expect(password).toBe(PASSWORD);
-      // Same cost as the hashes register stores ($2b$10$...).
       expect(bcrypt.getRounds(hash ?? "")).toBe(10);
     });
 

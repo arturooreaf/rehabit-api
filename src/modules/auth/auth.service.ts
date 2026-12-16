@@ -28,8 +28,6 @@ export async function register(
 ): Promise<RegisterResult> {
   const existingUser = await userRepository.findByEmail(input.email);
   if (existingUser) {
-    // The userId is enough to investigate; an email in the logs is personal
-    // data that outlives the account.
     logger.warn(
       { userId: existingUser.id },
       "Registration rejected: email already exists",
@@ -63,9 +61,6 @@ export async function register(
 }
 
 export async function login(input: LoginInput): Promise<LoginResult> {
-  // Hash of a random string nobody kept, with the same cost as register.
-  // Without it an unknown email answers ~100 ms faster than a wrong
-  // password, and the response time would reveal which emails have accounts.
   const dummyPasswordHash =
     "$2b$10$.xNntGLY0UUprZCI9lt4v.bth010Tk05RJSJvxpx8cyh5hvG4FqhO";
 

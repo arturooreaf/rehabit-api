@@ -17,7 +17,6 @@ services:
       timeout: 5s
       retries: 10
 
-  # Only with: docker compose --profile full up -d --build
   migrate:
     profiles: ["full"]
     build:

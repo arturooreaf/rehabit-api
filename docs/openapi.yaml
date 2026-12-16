@@ -41,9 +41,6 @@ servers:
   - url: http://localhost:3000
     description: Local
 
-# Default security for the WHOLE API.
-# Public endpoints override it with `security: []`.
-# Same idea as in Postman: auth at collection level + "No Auth" where it does not apply.
 security:
   - bearerAuth: []
 
@@ -54,12 +51,11 @@ tags:
   - name: Appointments
 
 paths:
-  # ─────────────────────────────────────────────────────────────
   /:
     get:
       tags: [General]
       summary: Check that the API is up
-      security: [] # public
+      security: []
       responses:
         "200":
           description: The API is alive
@@ -71,12 +67,11 @@ paths:
         "429":
           $ref: "#/components/responses/GeneralTooManyRequests"
 
-  # ───────────────────────────── AUTH ──────────────────────────
   /auth/register:
     post:
       tags: [Auth]
       summary: Register a user
-      security: [] # public
+      security: []
       requestBody:
         required: true
         content:
@@ -115,7 +110,7 @@ paths:
     post:
       tags: [Auth]
       summary: Log in and get a token
-      security: [] # public
+      security: []
       requestBody:
         required: true
         content:
@@ -167,7 +162,7 @@ paths:
         working. Presenting an old refresh token of a live session revokes the
         session, because it means someone kept a copy. The new cookie keeps
         the session's expiry: refreshing never extends it.
-      security: [] # uses the cookie, not the Bearer token
+      security: []
       parameters:
         - $ref: "#/components/parameters/RefreshCookie"
       responses:
@@ -210,7 +205,7 @@ paths:
         Revokes the session and clears the cookie. Always answers 204, even
         without a cookie, so logging out twice is harmless. Access tokens
         already issued keep working until they expire (at most 15 minutes).
-      security: [] # uses the cookie, not the Bearer token
+      security: []
       parameters:
         - $ref: "#/components/parameters/RefreshCookie"
       responses:
@@ -223,7 +218,6 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
 
-  # ─────────────────────────── PATIENTS ────────────────────────
   /patients:
     get:
       tags: [Patients]
@@ -274,7 +268,6 @@ paths:
           $ref: "#/components/responses/InternalError"
 
   /patients/{id}:
-    # Path parameters declared here apply to all three methods.
     parameters:
       - $ref: "#/components/parameters/IdParam"
 
@@ -349,7 +342,6 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
 
-  # ───────────────────────── APPOINTMENTS ──────────────────────
   /appointments:
     get:
       tags: [Appointments]
@@ -477,9 +469,6 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
 
-# ═════════════════════════════════════════════════════════════════
-# Reusable pieces. Defined once and referenced with $ref.
-# ═════════════════════════════════════════════════════════════════
 components:
   securitySchemes:
     bearerAuth:
@@ -516,7 +505,6 @@ components:
       schema:
         type: string
 
-  # Error responses shared by several endpoints.
   responses:
     InternalError:
       description: Unexpected server error. The details go to the log, never to the client.
@@ -548,8 +536,6 @@ components:
       content:
         application/json:
           schema:
-            # anyOf, not oneOf: an invalid_input body is also a valid Error,
-            # so with oneOf it would match both and fail validation.
             anyOf:
               - $ref: "#/components/schemas/ValidationError"
               - $ref: "#/components/schemas/Error"
@@ -714,7 +700,6 @@ components:
                 type: string
                 example: "Too big: expected number to be <=130"
 
-    # ── Patients ──
     Patient:
       type: object
       required: [id, name, age, diagnosis, ownerId]
@@ -739,7 +724,7 @@ components:
 
     CreatePatientInput:
       type: object
-      required: [name, age] # diagnosis is optional
+      required: [name, age]
       properties:
         name:
           type: string
@@ -782,7 +767,6 @@ components:
           maxLength: 100
           example: Discharged
 
-    # ── Appointments ──
     Appointment:
       type: object
       required: [id, patientId, date, reason]
@@ -840,7 +824,6 @@ components:
           minLength: 1
           maxLength: 255
 
-    # ── Auth ──
     RegisterInput:
       type: object
       required: [email, password, name]
