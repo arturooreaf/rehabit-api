@@ -1,6 +1,5 @@
 import { pool } from "../../src/database/pool";
-import type { Patient } from "../../src/modules/patients/types/patient.types";
-import type { User } from "../../src/modules/auth/types/user.types";
+import type { CreatePatientInput } from "../../src/modules/patients/types/patient.types";
 
 export { pool };
 
@@ -11,27 +10,29 @@ export async function resetDatabase(): Promise<void> {
 }
 
 let emailCounter = 0;
-export async function insertUser(overrides: Partial<User> = {}): Promise<User> {
+export async function insertUser(
+  overrides: { email?: string; passwordHash?: string; name?: string } = {},
+): Promise<{ id: number }> {
   emailCounter++;
-  const result = await pool.query(
+  const result = await pool.query<{ id: number }>(
     `INSERT INTO users (email, password_hash, name) VALUES ($1, $2, $3)
-     RETURNING id, email, password_hash, name`,
+     RETURNING id`,
     [
       overrides.email ?? `physio${emailCounter}@example.com`,
-      overrides.password_hash ?? "not-a-real-hash",
+      overrides.passwordHash ?? "not-a-real-hash",
       overrides.name ?? "Laura Gómez",
     ],
   );
-  return result.rows[0];
+  return insertedRow(result.rows);
 }
 
 export async function insertPatient(
   ownerId: number,
-  overrides: Partial<Patient> = {},
-): Promise<Patient> {
-  const result = await pool.query(
+  overrides: Partial<CreatePatientInput> = {},
+): Promise<{ id: number }> {
+  const result = await pool.query<{ id: number }>(
     `INSERT INTO patients (name, age, diagnosis, owner_id) VALUES ($1, $2, $3, $4)
-     RETURNING id, name, age, diagnosis, owner_id`,
+     RETURNING id`,
     [
       overrides.name ?? "Marta Sánchez",
       overrides.age ?? 42,
@@ -39,7 +40,7 @@ export async function insertPatient(
       ownerId,
     ],
   );
-  return result.rows[0];
+  return insertedRow(result.rows);
 }
 
 export async function insertAppointment(
@@ -53,6 +54,14 @@ export async function insertAppointment(
     [patientId, date, reason],
   );
   return result.rows[0];
+}
+
+function insertedRow<Row>(rows: Row[]): Row {
+  const row = rows[0];
+  if (!row) {
+    throw new Error("The INSERT returned no row");
+  }
+  return row;
 }
 
 export async function countRows(

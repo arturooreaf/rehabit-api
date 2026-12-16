@@ -8,8 +8,8 @@ export interface Patient {
   id: number;
   name: string;
   age: number;
-  diagnosis?: string;
-  owner_id: number;
+  diagnosis: string | null;
+  ownerId: number;
 }
 
 export type CreatePatientInput = z.infer<typeof createPatientSchema>;

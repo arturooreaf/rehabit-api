@@ -142,7 +142,7 @@ curl -X POST http://localhost:3000/auth/register \
   -d '{"email":"demo2@example.com","password":"Example123","name":"Demo Two"}'
 ```
 
-`201` with `id`, `email` and `name`. No `password_hash`.
+`201` with `id`, `email` and `name`. No `passwordHash`.
 
 If the email already exists: `409` · `{"code":"email_taken","message":"Email is already registered"}`.
 
@@ -225,7 +225,17 @@ curl -X PATCH http://localhost:3000/patients/1 \
   -d '{"diagnosis":"Discharged"}'
 ```
 
-`200` with the patient, only the diagnosis changed.
+`200` with the whole patient, `ownerId` included, only the diagnosis
+changed.
+
+```bash
+curl -X PATCH http://localhost:3000/patients/1 \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"diagnosis":null}'
+```
+
+`200` with `"diagnosis": null`: sending `null` clears the field.
 
 ---
 
@@ -267,7 +277,7 @@ curl http://localhost:3000/appointments -H "Authorization: Bearer $TOKEN"
 curl -X POST http://localhost:3000/appointments \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"patient_id":1,"date":"2026-09-15T10:30:00Z","reason":"Follow-up"}'
+  -d '{"patientId":1,"date":"2026-09-15T10:30:00Z","reason":"Follow-up"}'
 ```
 
 `201` with the created appointment.

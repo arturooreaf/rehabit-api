@@ -18,35 +18,36 @@ import {
   RegisterResult,
   RegisterUserInput,
   User,
+  UserView,
 } from "./types/user.types";
 
 import { JWT_SECRET } from "../../common/config/env";
 
 export async function register(
-  data: RegisterUserInput,
+  input: RegisterUserInput,
 ): Promise<RegisterResult> {
-  const userExisting = await userRepository.findByEmail(data.email);
-  if (userExisting) {
+  const existingUser = await userRepository.findByEmail(input.email);
+  if (existingUser) {
     logger.warn(
-      { email: data.email },
+      { email: input.email },
       "Registration rejected: email already exists",
     );
     return { outcome: "email_taken" };
   }
 
-  const password_hash = await bcrypt.hash(data.password, 10);
+  const passwordHash = await bcrypt.hash(input.password, 10);
 
   let newUser: User;
   try {
     newUser = await userRepository.create({
-      email: data.email,
-      password_hash,
-      name: data.name,
+      email: input.email,
+      passwordHash,
+      name: input.name,
     });
   } catch (error) {
     if (isUniqueViolation(error)) {
       logger.warn(
-        { email: data.email },
+        { email: input.email },
         "Registration rejected: email registered concurrently",
       );
       return { outcome: "email_taken" };
@@ -58,20 +59,20 @@ export async function register(
 
   return {
     outcome: "registered",
-    user: { id: newUser.id, email: newUser.email, name: newUser.name },
+    user: toUserView(newUser),
   };
 }
 
-export async function login(data: LoginInput): Promise<LoginResult> {
-  const user = await userRepository.findByEmail(data.email);
+export async function login(input: LoginInput): Promise<LoginResult> {
+  const user = await userRepository.findByEmail(input.email);
   if (!user) {
-    logger.warn({ email: data.email }, "Login failed: email does not exist");
+    logger.warn({ email: input.email }, "Login failed: email does not exist");
     return { outcome: "invalid_credentials" };
   }
 
   const passwordMatches = await bcrypt.compare(
-    data.password,
-    user.password_hash,
+    input.password,
+    user.passwordHash,
   );
   if (!passwordMatches) {
     logger.warn({ userId: user.id }, "Login failed: wrong password");
@@ -91,7 +92,7 @@ export async function login(data: LoginInput): Promise<LoginResult> {
     outcome: "logged_in",
     token: signAccessToken(user.id, session.id),
     refreshToken: buildRefreshToken(session.id, refreshSecret),
-    user: { id: user.id, email: user.email, name: user.name },
+    user: toUserView(user),
   };
 }
 
@@ -154,6 +155,10 @@ export async function logout(refreshToken: string | undefined): Promise<void> {
     await sessionRepository.revoke(session.id);
     logger.info({ sessionId: session.id, userId: session.userId }, "Logout");
   }
+}
+
+function toUserView(user: User): UserView {
+  return { id: user.id, email: user.email, name: user.name };
 }
 
 function signAccessToken(userId: number, sessionId: string): string {

@@ -58,7 +58,7 @@ describe("a physio's day", () => {
       .post("/appointments")
       .set(laura)
       .send({
-        patient_id: patient.body.id,
+        patientId: patient.body.id,
         date: "2026-12-01T09:30:00.000Z",
         reason: "First session",
       })
@@ -70,7 +70,7 @@ describe("a physio's day", () => {
       .expect(200);
     expect(read.body).toMatchObject({
       id: booked.body.id,
-      patient_id: patient.body.id,
+      patientId: patient.body.id,
       reason: "First session",
     });
   });
@@ -168,7 +168,7 @@ describe("two physios", () => {
       .post("/appointments")
       .set(laura)
       .send({
-        patient_id: marta.body.id,
+        patientId: marta.body.id,
         date: "2026-12-01T09:30:00.000Z",
         reason: "First session",
       })
@@ -206,7 +206,7 @@ describe("two physios", () => {
     const response = await api()
       .post("/appointments")
       .set(pablo)
-      .send({ patient_id: marta.body.id, date: "2026-12-01T09:30:00.000Z" });
+      .send({ patientId: marta.body.id, date: "2026-12-01T09:30:00.000Z" });
 
     expect(response.status).toBe(404);
     expect(response.body).toEqual({

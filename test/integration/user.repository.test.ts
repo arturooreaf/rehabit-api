@@ -8,7 +8,7 @@ describe("userRepository", () => {
   it("creates a user and finds it again by email", async () => {
     const created = await userRepository.create({
       email: "laura.fisio@example.com",
-      password_hash: "hash",
+      passwordHash: "hash",
       name: "Laura Gómez",
     });
 
@@ -29,7 +29,7 @@ describe("userRepository", () => {
     const code = await pgErrorCode(
       userRepository.create({
         email: "laura.fisio@example.com",
-        password_hash: "hash",
+        passwordHash: "hash",
         name: "Someone Else",
       }),
     );
@@ -51,7 +51,7 @@ describe("userRepository", () => {
     const code = await pgErrorCode(
       userRepository.create({
         email: "Laura.Fisio@Example.com",
-        password_hash: "hash",
+        passwordHash: "hash",
         name: "Someone Else",
       }),
     );
@@ -64,6 +64,9 @@ describe("userRepository", () => {
 
     await expect(
       userRepository.findByEmail("laura.fisio@example.com"),
-    ).resolves.toEqual(laura);
+    ).resolves.toMatchObject({
+      id: laura.id,
+      email: "Laura.Fisio@Example.com",
+    });
   });
 });

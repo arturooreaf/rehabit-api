@@ -1,17 +1,15 @@
 import type { Request, Response } from "express";
 import * as appointmentService from "./appointment.service";
 import { sendError } from "../../common/http/errors";
+import { requireUserId } from "../../common/middlewares/auth.middleware";
 import type { IdParams } from "../../common/id.schema";
 import type {
-  CreateAppointment,
-  UpdateAppointment,
+  CreateAppointmentInput,
+  UpdateAppointmentInput,
 } from "./types/appointment.types";
 
 export async function getAppointments(req: Request, res: Response) {
-  const ownerId = req.user?.userId;
-  if (!ownerId) {
-    return sendError(res, 401, "not_authenticated", "Not authenticated");
-  }
+  const ownerId = requireUserId(req);
   const appointments = await appointmentService.listAppointments(ownerId);
   res.status(200).json(appointments);
 }
@@ -20,10 +18,7 @@ export async function getAppointmentById(
   req: Request<IdParams>,
   res: Response,
 ) {
-  const ownerId = req.user?.userId;
-  if (!ownerId) {
-    return sendError(res, 401, "not_authenticated", "Not authenticated");
-  }
+  const ownerId = requireUserId(req);
   const result = await appointmentService.getAppointmentById(
     req.params.id,
     ownerId,
@@ -40,13 +35,10 @@ export async function getAppointmentById(
 }
 
 export async function createAppointment(
-  req: Request<unknown, unknown, CreateAppointment>,
+  req: Request<unknown, unknown, CreateAppointmentInput>,
   res: Response,
 ) {
-  const ownerId = req.user?.userId;
-  if (!ownerId) {
-    return sendError(res, 401, "not_authenticated", "Not authenticated");
-  }
+  const ownerId = requireUserId(req);
   const result = await appointmentService.createAppointment(req.body, ownerId);
   if (result.outcome === "patient_not_found") {
     return sendError(res, 404, "patient_not_found", "Patient not found");
@@ -55,13 +47,10 @@ export async function createAppointment(
 }
 
 export async function updateAppointment(
-  req: Request<IdParams, unknown, UpdateAppointment>,
+  req: Request<IdParams, unknown, UpdateAppointmentInput>,
   res: Response,
 ) {
-  const ownerId = req.user?.userId;
-  if (!ownerId) {
-    return sendError(res, 401, "not_authenticated", "Not authenticated");
-  }
+  const ownerId = requireUserId(req);
   const result = await appointmentService.updateAppointment(
     req.params.id,
     ownerId,
@@ -79,10 +68,7 @@ export async function updateAppointment(
 }
 
 export async function deleteAppointment(req: Request<IdParams>, res: Response) {
-  const ownerId = req.user?.userId;
-  if (!ownerId) {
-    return sendError(res, 401, "not_authenticated", "Not authenticated");
-  }
+  const ownerId = requireUserId(req);
   const result = await appointmentService.deleteAppointment(
     req.params.id,
     ownerId,

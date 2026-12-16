@@ -22,10 +22,7 @@ describe("appointment repository SQL", () => {
     [
       "create",
       () =>
-        appointmentRepository.create(
-          { patient_id: 10, date: aDate },
-          DOCTOR_ID,
-        ),
+        appointmentRepository.create({ patientId: 10, date: aDate }, DOCTOR_ID),
     ],
     [
       "update",

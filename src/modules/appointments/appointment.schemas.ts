@@ -7,7 +7,7 @@ const dateSchema = z.iso
 const reasonSchema = z.string().trim().min(1).max(255);
 
 export const createAppointmentSchema = z.object({
-  patient_id: databaseIdSchema,
+  patientId: databaseIdSchema,
   date: dateSchema,
   reason: reasonSchema.optional(),
 });
@@ -15,7 +15,7 @@ export const createAppointmentSchema = z.object({
 export const updateAppointmentSchema = z
   .object({
     date: dateSchema.optional(),
-    reason: reasonSchema.optional(),
+    reason: reasonSchema.nullable().optional(),
   })
   .refine((fields) => Object.keys(fields).length > 0, {
     message: "At least one field is required",

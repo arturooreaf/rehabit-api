@@ -3,7 +3,7 @@ import cookieParser from "cookie-parser";
 import patientRoutes from "./modules/patients/patient.routes";
 import appointmentRoutes from "./modules/appointments/appointment.routes";
 import requestLogger from "./common/middlewares/logger.middleware";
-import errorHandle from "./common/middlewares/error.middleware";
+import errorHandler from "./common/middlewares/error.middleware";
 import { routeNotFound } from "./common/middlewares/notFound.middleware";
 import authRoutes from "./modules/auth/auth.routes";
 import { generalLimiter } from "./common/middlewares/rateLimit.middleware";
@@ -32,6 +32,6 @@ app.use("/appointments", appointmentRoutes);
 app.use("/auth", authRoutes);
 app.use("/emails", emailRoutes);
 app.use(routeNotFound);
-app.use(errorHandle);
+app.use(errorHandler);
 
 export default app;

@@ -100,7 +100,7 @@
                 }
               }
             },
-            "description": "201 with id, email and name. No password_hash: UserView guarantees that.\n409 'Email is already registered' if the email already exists."
+            "description": "201 with id, email and name. No passwordHash: UserView guarantees that.\n409 'Email is already registered' if the email already exists."
           }
         },
         {
@@ -333,7 +333,7 @@
                 }
               }
             },
-            "description": "Only the field sent changes. The rest is kept thanks to the COALESCE in the UPDATE.\nThe response does not include owner_id."
+            "description": "Only the field sent changes; the rest keeps its value. Send null to clear the diagnosis.\nThe response is the whole patient, ownerId included."
           }
         },
         {
@@ -531,7 +531,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"patient_id\": 1,\n  \"date\": \"2026-09-15T10:30:00Z\",\n  \"reason\": \"Physiotherapy session\"\n}",
+              "raw": "{\n  \"patientId\": 1,\n  \"date\": \"2026-09-15T10:30:00Z\",\n  \"reason\": \"Physiotherapy session\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

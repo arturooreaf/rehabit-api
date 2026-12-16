@@ -27,3 +27,10 @@ export function authMiddleware(
     sendError(res, 401, "invalid_token", "Invalid or expired token");
   }
 }
+
+export function requireUserId(req: Pick<Request, "user">): number {
+  if (!req.user) {
+    throw new Error("requireUserId used on a route without authMiddleware");
+  }
+  return req.user.userId;
+}

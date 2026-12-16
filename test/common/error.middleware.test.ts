@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
-import errorHandle from "../../src/common/middlewares/error.middleware";
+import errorHandler from "../../src/common/middlewares/error.middleware";
 import { logger } from "../../src/common/logger";
 
 function fakeResponse(headersSent = false) {
@@ -11,7 +11,7 @@ function fakeResponse(headersSent = false) {
 
 function run(err: unknown, res = fakeResponse()) {
   const next: NextFunction = jest.fn();
-  errorHandle(err, {} as Request, res, next);
+  errorHandler(err, {} as Request, res, next);
   return { res, next };
 }
 
@@ -19,7 +19,7 @@ function bodyParserError(type: string, status: number) {
   return Object.assign(new Error("parser details"), { type, status });
 }
 
-describe("errorHandle", () => {
+describe("errorHandler", () => {
   it("answers 400 invalid_json when the body could not be parsed", () => {
     const { res, next } = run(bodyParserError("entity.parse.failed", 400));
 

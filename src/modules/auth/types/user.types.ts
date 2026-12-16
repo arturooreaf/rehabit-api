@@ -4,7 +4,7 @@ import type { loginSchema, registerSchema } from "../auth.schemas";
 export interface User {
   id: number;
   email: string;
-  password_hash: string;
+  passwordHash: string;
   name: string;
 }
 
@@ -12,7 +12,7 @@ export type RegisterUserInput = z.infer<typeof registerSchema>;
 
 export interface CreateUserInput {
   email: string;
-  password_hash: string;
+  passwordHash: string;
   name: string;
 }
 export interface UserView {

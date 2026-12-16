@@ -2,7 +2,7 @@ import type { Request, Response, NextFunction } from "express";
 import { logger } from "../logger";
 import { sendError } from "../http/errors";
 
-function errorHandle(
+function errorHandler(
   err: unknown,
   _req: Request,
   res: Response,
@@ -33,4 +33,4 @@ function errorType(err: unknown): unknown {
     : undefined;
 }
 
-export default errorHandle;
+export default errorHandler;

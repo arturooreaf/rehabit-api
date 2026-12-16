@@ -16,7 +16,7 @@ import { anAppointment } from "../builders";
 import { appointments, asJson } from "./helpers";
 
 const validBody = {
-  patient_id: 10,
+  patientId: 10,
   date: "2026-12-01T09:30:00.000Z",
   reason: "First physiotherapy session",
 };
@@ -35,7 +35,7 @@ describe("POST /appointments", () => {
     expect(response.body).toEqual(asJson(created));
   });
 
-  it("sends only patient_id, date and reason to the database", async () => {
+  it("sends only patientId, date and reason to the database", async () => {
     appointments.create.mockResolvedValue(anAppointment());
 
     await api()
@@ -72,7 +72,7 @@ describe("POST /appointments", () => {
     const response = await api()
       .post("/appointments")
       .set(signedInAs())
-      .send({ ...validBody, patient_id: 999 });
+      .send({ ...validBody, patientId: 999 });
 
     expect(response.status).toBe(404);
     expect(response.body).toEqual({
@@ -144,21 +144,26 @@ describe("POST /appointments", () => {
       .send({});
 
     expect(response.status).toBe(400);
-    expect(response.body).toEqual(invalidInputAt("patient_id", "date"));
+    expect(response.body).toEqual(invalidInputAt("patientId", "date"));
     expect(appointments.create).not.toHaveBeenCalled();
   });
 
   it.each([
-    ["no patient_id", { patient_id: undefined }, "patient_id"],
-    ["a null patient_id", { patient_id: null }, "patient_id"],
-    ["a patient_id sent as text", { patient_id: "10" }, "patient_id"],
-    ["a patient_id of 0", { patient_id: 0 }, "patient_id"],
-    ["a negative patient_id", { patient_id: -1 }, "patient_id"],
-    ["a decimal patient_id", { patient_id: 1.5 }, "patient_id"],
     [
-      "a patient_id past the integer column",
-      { patient_id: 2 ** 31 },
-      "patient_id",
+      "the snake_case patient_id instead of patientId",
+      { patientId: undefined, patient_id: 10 },
+      "patientId",
+    ],
+    ["no patientId", { patientId: undefined }, "patientId"],
+    ["a null patientId", { patientId: null }, "patientId"],
+    ["a patientId sent as text", { patientId: "10" }, "patientId"],
+    ["a patientId of 0", { patientId: 0 }, "patientId"],
+    ["a negative patientId", { patientId: -1 }, "patientId"],
+    ["a decimal patientId", { patientId: 1.5 }, "patientId"],
+    [
+      "a patientId past the integer column",
+      { patientId: 2 ** 31 },
+      "patientId",
     ],
     ["no date", { date: undefined }, "date"],
     ["a null date", { date: null }, "date"],

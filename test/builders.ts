@@ -9,8 +9,7 @@ export function aUser(overrides: Partial<User> = {}): User {
   return {
     id: DOCTOR_ID,
     email: "laura.fisio@example.com",
-    password_hash:
-      "$2b$10$abcdefghijklmnopqrstuuWm8h1M1n0u0m7m1u1Qe8z5Y0a6x3b2",
+    passwordHash: "$2b$10$abcdefghijklmnopqrstuuWm8h1M1n0u0m7m1u1Qe8z5Y0a6x3b2",
     name: "Laura Gómez",
     ...overrides,
   };
@@ -22,7 +21,7 @@ export function aPatient(overrides: Partial<Patient> = {}): Patient {
     name: "Marta Sánchez",
     age: 42,
     diagnosis: "Low back pain",
-    owner_id: DOCTOR_ID,
+    ownerId: DOCTOR_ID,
     ...overrides,
   };
 }
@@ -32,7 +31,7 @@ export function anAppointment(
 ): Appointment {
   return {
     id: 100,
-    patient_id: 10,
+    patientId: 10,
     date: new Date("2026-12-01T09:30:00.000Z"),
     reason: "First physiotherapy session",
     ...overrides,

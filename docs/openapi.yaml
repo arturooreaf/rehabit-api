@@ -286,8 +286,8 @@ paths:
       tags: [Patients]
       summary: Partially update a patient
       description: |
-        Partial update: only the fields sent are changed.
-        Returns the updated patient. This response does not include `owner_id`.
+        Partial update: only the fields sent are changed, and `null` clears
+        the diagnosis. Returns the whole updated patient.
       requestBody:
         required: true
         content:
@@ -296,7 +296,7 @@ paths:
               $ref: "#/components/schemas/UpdatePatientInput"
       responses:
         "200":
-          description: Patient updated (without `owner_id`)
+          description: Patient updated
           content:
             application/json:
               schema:
@@ -414,7 +414,9 @@ paths:
     patch:
       tags: [Appointments]
       summary: Partially update an appointment
-      description: "Partial update: only the fields sent are changed."
+      description: |
+        Partial update: only the fields sent are changed, and `null` clears
+        the reason.
       requestBody:
         required: true
         content:
@@ -719,6 +721,7 @@ components:
     # ── Patients ──
     Patient:
       type: object
+      required: [id, name, age, diagnosis, ownerId]
       properties:
         id:
           type: integer
@@ -733,12 +736,9 @@ components:
           type: string
           nullable: true
           example: Low back pain
-        owner_id:
+        ownerId:
           type: integer
-          nullable: true
-          description: |
-            Id of the user who owns the patient. Not included in the
-            `PATCH /patients/{id}` response.
+          description: Id of the user who owns the patient
           example: 1
 
     CreatePatientInput:
@@ -780,6 +780,8 @@ components:
           maximum: 130
         diagnosis:
           type: string
+          nullable: true
+          description: "`null` clears it; leaving it out keeps the current one"
           minLength: 1
           maxLength: 100
           example: Discharged
@@ -787,11 +789,12 @@ components:
     # ── Appointments ──
     Appointment:
       type: object
+      required: [id, patientId, date, reason]
       properties:
         id:
           type: integer
           example: 1
-        patient_id:
+        patientId:
           type: integer
           example: 1
         date:
@@ -805,9 +808,9 @@ components:
 
     CreateAppointmentInput:
       type: object
-      required: [patient_id, date]
+      required: [patientId, date]
       properties:
-        patient_id:
+        patientId:
           type: integer
           minimum: 1
           maximum: 2147483647
@@ -836,6 +839,8 @@ components:
           format: date-time
         reason:
           type: string
+          nullable: true
+          description: "`null` clears it; leaving it out keeps the current one"
           minLength: 1
           maxLength: 255
 

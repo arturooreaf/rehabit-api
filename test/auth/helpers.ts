@@ -14,7 +14,7 @@ export async function aUserWithPassword(
   password: string = PASSWORD,
   overrides: Partial<User> = {},
 ): Promise<User> {
-  return aUser({ password_hash: await bcrypt.hash(password, 4), ...overrides });
+  return aUser({ passwordHash: await bcrypt.hash(password, 4), ...overrides });
 }
 
 export function givenUsers(...known: User[]): void {

@@ -1,12 +1,29 @@
 import { pool } from "../../../../database/pool";
+import { buildSetClause } from "../../../../database/set-clause";
 import {
   Appointment,
-  CreateAppointment,
-  UpdateAppointment,
+  CreateAppointmentInput,
+  UpdateAppointmentInput,
 } from "../../types/appointment.types";
 
+interface AppointmentRow {
+  id: number;
+  patient_id: number;
+  date: Date;
+  reason: string | null;
+}
+
+function toAppointment(row: AppointmentRow): Appointment {
+  return {
+    id: row.id,
+    patientId: row.patient_id,
+    date: row.date,
+    reason: row.reason,
+  };
+}
+
 export async function getAll(ownerId: number): Promise<Appointment[]> {
-  const result = await pool.query(
+  const result = await pool.query<AppointmentRow>(
     `SELECT a.id, a.patient_id, a.date, a.reason
      FROM appointments a
      JOIN patients p ON p.id = a.patient_id
@@ -14,53 +31,76 @@ export async function getAll(ownerId: number): Promise<Appointment[]> {
      ORDER BY a.id`,
     [ownerId],
   );
-  return result.rows as Appointment[];
+  const appointments: Appointment[] = [];
+  for (const row of result.rows) {
+    appointments.push(toAppointment(row));
+  }
+  return appointments;
 }
 
 export async function getById(
   id: number,
   ownerId: number,
 ): Promise<Appointment | undefined> {
-  const result = await pool.query(
+  const result = await pool.query<AppointmentRow>(
     `SELECT a.id, a.patient_id, a.date, a.reason
      FROM appointments a
      JOIN patients p ON p.id = a.patient_id
      WHERE a.id = $1 AND p.owner_id = $2`,
     [id, ownerId],
   );
-  return result.rows[0] as Appointment | undefined;
+  const foundRow = result.rows[0];
+  if (!foundRow) {
+    return undefined;
+  }
+  return toAppointment(foundRow);
 }
 
 export async function create(
-  data: CreateAppointment,
+  input: CreateAppointmentInput,
   ownerId: number,
 ): Promise<Appointment | undefined> {
-  const result = await pool.query(
+  const result = await pool.query<AppointmentRow>(
     `INSERT INTO appointments (patient_id, date, reason)
      SELECT p.id, $2, $3
      FROM patients p
      WHERE p.id = $1 AND p.owner_id = $4
      RETURNING id, patient_id, date, reason`,
-    [data.patient_id, data.date, data.reason, ownerId],
+    [input.patientId, input.date, input.reason ?? null, ownerId],
   );
-  return result.rows[0] as Appointment | undefined;
+  const createdRow = result.rows[0];
+  if (!createdRow) {
+    return undefined;
+  }
+  return toAppointment(createdRow);
 }
 
 export async function update(
   id: number,
   ownerId: number,
-  data: UpdateAppointment,
+  changes: UpdateAppointmentInput,
 ): Promise<Appointment | undefined> {
-  const result = await pool.query(
+  const setClause = buildSetClause(
+    changes,
+    { date: "date", reason: "reason" },
+    3,
+  );
+  if (!setClause) {
+    return getById(id, ownerId);
+  }
+  const result = await pool.query<AppointmentRow>(
     `UPDATE appointments a
-     SET date = COALESCE($3, a.date),
-         reason = COALESCE($4, a.reason)
+     SET ${setClause.sql}
      FROM patients p
      WHERE a.id = $1 AND p.id = a.patient_id AND p.owner_id = $2
      RETURNING a.id, a.patient_id, a.date, a.reason`,
-    [id, ownerId, data.date ?? null, data.reason ?? null],
+    [id, ownerId, ...setClause.values],
   );
-  return result.rows[0] as Appointment | undefined;
+  const updatedRow = result.rows[0];
+  if (!updatedRow) {
+    return undefined;
+  }
+  return toAppointment(updatedRow);
 }
 
 export async function remove(id: number, ownerId: number): Promise<boolean> {

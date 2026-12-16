@@ -15,7 +15,7 @@ import { patients } from "./helpers";
 
 describe("GET /patients/:id", () => {
   it("answers with the patient", async () => {
-    const marta = aPatient({ id: 10, owner_id: DOCTOR_ID });
+    const marta = aPatient({ id: 10, ownerId: DOCTOR_ID });
     patients.getById.mockResolvedValue(marta);
 
     const response = await api().get("/patients/10").set(signedInAs(DOCTOR_ID));

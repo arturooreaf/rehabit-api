@@ -32,6 +32,21 @@ describe("PATCH /appointments/:id", () => {
     });
   });
 
+  it("clears the reason when it is sent as null", async () => {
+    appointments.update.mockResolvedValue(anAppointment({ reason: null }));
+
+    const response = await api()
+      .patch("/appointments/100")
+      .set(signedInAs())
+      .send({ reason: null });
+
+    expect(response.status).toBe(200);
+    expect(response.body.reason).toBeNull();
+    expect(appointments.update).toHaveBeenCalledWith(100, DOCTOR_ID, {
+      reason: null,
+    });
+  });
+
   it("answers 404 when the appointment does not exist", async () => {
     appointments.update.mockResolvedValue(undefined);
 
@@ -95,7 +110,7 @@ describe("PATCH /appointments/:id", () => {
 
   it.each([
     ["an empty body", {}],
-    ["only fields it does not know", { patient_id: 11, status: "paid" }],
+    ["only fields it does not know", { patientId: 11, status: "paid" }],
   ])(
     "answers 400 for %s, as there is nothing to update",
     async (_case, body) => {

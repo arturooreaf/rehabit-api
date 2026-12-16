@@ -43,7 +43,7 @@ describe("patientRepository.getById", () => {
       name: "Marta Sánchez",
       age: 42,
       diagnosis: "Low back pain",
-      owner_id: laura.id,
+      ownerId: laura.id,
     });
   });
 
@@ -80,7 +80,7 @@ describe("patientRepository.create", () => {
       name: "Marta",
       age: 42,
       diagnosis: "Ankle sprain",
-      owner_id: laura.id,
+      ownerId: laura.id,
     });
     await expect(countRows("patients")).resolves.toBe(1);
   });
@@ -145,7 +145,72 @@ describe("patientRepository.update", () => {
     expect(saved?.diagnosis).toBe("Low back pain");
   });
 
-  it.todo("returns the updated patient with its owner_id");
+  it("does not let another owner clear the diagnosis with null", async () => {
+    const laura = await insertUser();
+    const pablo = await insertUser();
+    const marta = await insertPatient(laura.id, { diagnosis: "Low back pain" });
+
+    const updated = await patientRepository.update(marta.id, pablo.id, {
+      diagnosis: null,
+    });
+
+    expect(updated).toBeUndefined();
+    const saved = await patientRepository.getById(marta.id, laura.id);
+    expect(saved?.diagnosis).toBe("Low back pain");
+  });
+
+  it("answers undefined to another owner who sends no changes", async () => {
+    const laura = await insertUser();
+    const pablo = await insertUser();
+    const marta = await insertPatient(laura.id);
+
+    await expect(
+      patientRepository.update(marta.id, pablo.id, {}),
+    ).resolves.toBeUndefined();
+  });
+
+  it("returns the whole updated patient, owner included", async () => {
+    const laura = await insertUser();
+    const marta = await insertPatient(laura.id, {
+      name: "Marta",
+      age: 42,
+      diagnosis: "Low back pain",
+    });
+
+    const updated = await patientRepository.update(marta.id, laura.id, {
+      age: 43,
+    });
+
+    expect(updated).toEqual({
+      id: marta.id,
+      name: "Marta",
+      age: 43,
+      diagnosis: "Low back pain",
+      ownerId: laura.id,
+    });
+  });
+
+  it("clears the diagnosis when it receives null", async () => {
+    const laura = await insertUser();
+    const marta = await insertPatient(laura.id, { diagnosis: "Low back pain" });
+
+    const updated = await patientRepository.update(marta.id, laura.id, {
+      diagnosis: null,
+    });
+
+    expect(updated?.diagnosis).toBeNull();
+    const saved = await patientRepository.getById(marta.id, laura.id);
+    expect(saved?.diagnosis).toBeNull();
+  });
+
+  it("returns the patient unchanged when it receives no changes", async () => {
+    const laura = await insertUser();
+    const marta = await insertPatient(laura.id, { name: "Marta" });
+
+    const updated = await patientRepository.update(marta.id, laura.id, {});
+
+    expect(updated).toMatchObject({ id: marta.id, name: "Marta" });
+  });
 });
 
 describe("patientRepository.remove", () => {

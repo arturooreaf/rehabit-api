@@ -1,4 +1,4 @@
-import * as patientData from "./infra/repositories/patient.repository";
+import * as patientRepository from "./infra/repositories/patient.repository";
 import { logger } from "../../common/logger";
 import {
   Patient,
@@ -9,9 +9,9 @@ import {
   UpdatePatientResult,
 } from "./types/patient.types";
 
-export async function listPatients(owner_Id: number): Promise<Patient[]> {
-  const patients = await patientData.getAll(owner_Id);
-  logger.info({ ownerId: owner_Id }, "Patients listed");
+export async function listPatients(ownerId: number): Promise<Patient[]> {
+  const patients = await patientRepository.getAll(ownerId);
+  logger.info({ ownerId }, "Patients listed");
   return patients;
 }
 
@@ -19,7 +19,7 @@ export async function getPatientById(
   id: number,
   ownerId: number,
 ): Promise<GetPatientResult> {
-  const patient = await patientData.getById(id, ownerId);
+  const patient = await patientRepository.getById(id, ownerId);
   if (!patient) {
     logger.debug({ patientId: id, ownerId }, "Patient not found");
     return { outcome: "not_found" };
@@ -29,10 +29,10 @@ export async function getPatientById(
 }
 
 export async function createPatient(
-  data: CreatePatientInput,
+  input: CreatePatientInput,
   ownerId: number,
 ): Promise<Patient> {
-  const patient = await patientData.create(data, ownerId);
+  const patient = await patientRepository.create(input, ownerId);
   logger.info({ patientId: patient.id, ownerId }, "Patient created");
   return patient;
 }
@@ -40,9 +40,9 @@ export async function createPatient(
 export async function updatePatient(
   id: number,
   ownerId: number,
-  data: UpdatePatientInput,
+  input: UpdatePatientInput,
 ): Promise<UpdatePatientResult> {
-  const patient = await patientData.update(id, ownerId, data);
+  const patient = await patientRepository.update(id, ownerId, input);
   if (!patient) {
     logger.warn(
       { patientId: id, ownerId },
@@ -50,7 +50,7 @@ export async function updatePatient(
     );
     return { outcome: "not_found" };
   }
-  logger.info({ patientId: id, fields: Object.keys(data) }, "Patient updated");
+  logger.info({ patientId: id, fields: Object.keys(input) }, "Patient updated");
   return { outcome: "updated", patient };
 }
 
@@ -58,7 +58,7 @@ export async function deletePatient(
   id: number,
   ownerId: number,
 ): Promise<DeletePatientResult> {
-  const deleted = await patientData.remove(id, ownerId);
+  const deleted = await patientRepository.remove(id, ownerId);
   if (!deleted) {
     logger.warn(
       { patientId: id, ownerId },
