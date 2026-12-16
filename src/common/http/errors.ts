@@ -11,7 +11,6 @@ export type ErrorCode =
   | "session_expired"
   | "patient_not_found"
   | "appointment_not_found"
-  | "email_not_sent"
   | "route_not_found"
   | "too_many_requests"
   | "internal_error";

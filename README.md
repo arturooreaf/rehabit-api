@@ -145,7 +145,6 @@ Interactive documentation at **`http://localhost:3000/docs`** (source in [`docs/
 | `POST`   | `/appointments`     | Yes  | Create an appointment                             |
 | `PATCH`  | `/appointments/:id` | Yes  | Update some fields                                |
 | `DELETE` | `/appointments/:id` | Yes  | Delete an appointment                             |
-| `POST`   | `/emails`           | Yes  | Send an email                                     |
 
 Protected endpoints require the header `Authorization: Bearer <token>`. `/auth/refresh` and `/auth/logout` read the refresh token from its cookie instead.
 

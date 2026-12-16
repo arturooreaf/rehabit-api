@@ -28,7 +28,7 @@ test/
 ├── auth/                 register, login, token, rate limits, auth.service
 ├── patients/             one file per route
 ├── appointments/         one file per route
-├── emails/               POST /emails
+├── email/                sendEmail() and the removed POST /emails
 └── integration/
     ├── setup-env.ts      reads .env.test and refuses any non-_test database
     ├── db.ts             resetDatabase(), insertUser(), insertPatient()...

@@ -8,7 +8,6 @@ import { routeNotFound } from "./common/middlewares/notFound.middleware";
 import authRoutes from "./modules/auth/auth.routes";
 import { generalLimiter } from "./common/middlewares/rateLimit.middleware";
 import { corsMiddleware } from "./common/middlewares/cors.middleware";
-import emailRoutes from "./modules/email/email.routes";
 import swaggerUi from "swagger-ui-express";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -30,7 +29,6 @@ app.get("/", (_req, res) => {
 app.use("/patients", patientRoutes);
 app.use("/appointments", appointmentRoutes);
 app.use("/auth", authRoutes);
-app.use("/emails", emailRoutes);
 app.use(routeNotFound);
 app.use(errorHandler);
 

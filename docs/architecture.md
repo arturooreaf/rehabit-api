@@ -386,14 +386,15 @@ created before a rule changes can still log in.
 
 ## 7. The cross-cutting pieces
 
-| Piece                    | File                        | What it solves                                                                                                                      |
-| ------------------------ | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| **Connection pool**      | `database/pool.ts`          | The single place that decides which database to talk to, via `DATABASE_URL`. Switching databases **never** needs code changes       |
-| **Configuration**        | `common/config/env.ts`      | Loads `.env` or `.env.test` depending on `NODE_ENV`, and **validates on startup**: if a variable is missing, the app does not start |
-| **Trace ID**             | `common/context.ts`         | `AsyncLocalStorage` carries a unique id per request, so a whole request can be followed across the logs                             |
-| **Logger**               | `common/logger.ts`          | Pino. `debug` level in development, `info` in production                                                                            |
-| **Typing of `req.user`** | `common/types/express.d.ts` | `declare global` + _declaration merging_ to add `user` to Express's `Request`                                                       |
-| **Error body**           | `common/http/errors.ts`     | `sendError()` and the `ErrorCode` union: every error leaves as `{ code, message }`, so no handler can invent another shape          |
+| Piece                    | File                        | What it solves                                                                                                                               |
+| ------------------------ | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Connection pool**      | `database/pool.ts`          | The single place that decides which database to talk to, via `DATABASE_URL`. Switching databases **never** needs code changes                |
+| **Configuration**        | `common/config/env.ts`      | Loads `.env` or `.env.test` depending on `NODE_ENV`, and **validates on startup**: if a variable is missing, the app does not start          |
+| **Trace ID**             | `common/context.ts`         | `AsyncLocalStorage` carries a unique id per request, so a whole request can be followed across the logs                                      |
+| **Logger**               | `common/logger.ts`          | Pino. `debug` level in development, `info` in production                                                                                     |
+| **Typing of `req.user`** | `common/types/express.d.ts` | `declare global` + _declaration merging_ to add `user` to Express's `Request`                                                                |
+| **Error body**           | `common/http/errors.ts`     | `sendError()` and the `ErrorCode` union: every error leaves as `{ code, message }`, so no handler can invent another shape                   |
+| **Email**                | `common/email/email.ts`     | `sendEmail()` through Resend. No route: only services call it with a fixed message, so no client can send an email from the clinic's address |
 
 ---
 
