@@ -39,8 +39,6 @@ export async function refresh(req: Request, res: Response) {
   if (result.outcome === "refreshed_within_grace") {
     return res.status(200).json({ token: result.token });
   }
-  // The session's absolute expiry, not a fresh 7 days: refreshing must not
-  // keep the cookie alive past the session the server will still accept.
   res.cookie(REFRESH_COOKIE_NAME, result.refreshToken, {
     ...refreshCookieOptions,
     expires: result.sessionExpiresAt,
