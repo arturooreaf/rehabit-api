@@ -46,3 +46,17 @@ Two tokens and a `sessions` table:
   explicit origin.
 - Changing a user's role will be able to revoke their sessions, so the new
   role arrives with the next login.
+- **Accepted risk: an access token outlives its logout.** After
+  `POST /auth/logout`, or after the session is revoked for a reused refresh
+  token, the last access token keeps opening the protected routes until it
+  expires: at most 15 minutes. Whoever holds it can read and change that
+  physio's patients in that window. It is accepted because closing it
+  needs the query per request discarded above; if it ever stops being
+  acceptable, `authMiddleware` checks `sessionId` against the `sessions`
+  table, and the token already carries it.
+- Because the cookie is `SameSite=None` in production, `/auth/refresh` and
+  `/auth/logout` reject an `Origin` outside `CORS_ORIGIN` (`403
+origin_not_allowed`); otherwise any site could make the browser refresh
+  or log out the user.
+- The cookie's `Expires` is the session's `expires_at`: a refresh rotates
+  the secret but never extends the 7 days.

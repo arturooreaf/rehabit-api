@@ -8,7 +8,8 @@ info:
 
     Authentication uses JWT (Bearer). The access token is obtained from
     `POST /auth/login` and expires after 15 minutes. The login also opens a
-    session and sets a `refreshToken` cookie (`httpOnly`, path `/auth`, 7 days):
+    session and sets a `refreshToken` cookie (`httpOnly`, path `/auth`) that
+    expires with the session, 7 days after login:
     `POST /auth/refresh` trades it for a new access token, and
     `POST /auth/logout` revokes the session.
 
@@ -21,6 +22,14 @@ info:
     Every route except `/docs` goes through a general rate limiter: 100 requests
     per IP every 15 minutes. `/auth/register` and `/auth/login` also have a
     stricter limiter (see each endpoint).
+
+    `/auth/refresh` and `/auth/logout` act on a cookie the browser sends by
+    itself, so they answer `403 origin_not_allowed` when the request carries an
+    `Origin` header that is not one of the configured front ends.
+
+    Every response carries an `X-Trace-Id` header, the id of its log lines, and
+    the usual security headers (`Content-Security-Policy`,
+    `Strict-Transport-Security`, `X-Content-Type-Options`...).
 
     A request body that is not valid JSON answers `400 invalid_json`, and one
     over 100 kB answers `413 payload_too_large`. A path or method the API does
@@ -98,7 +107,7 @@ paths:
                 code: email_taken
                 message: Email is already registered
         "429":
-          $ref: "#/components/responses/TooManyRequests"
+          $ref: "#/components/responses/RegisterTooManyRequests"
         "500":
           $ref: "#/components/responses/InternalError"
 
@@ -144,7 +153,7 @@ paths:
                 code: invalid_credentials
                 message: Invalid credentials
         "429":
-          $ref: "#/components/responses/TooManyRequests"
+          $ref: "#/components/responses/LoginTooManyRequests"
         "500":
           $ref: "#/components/responses/InternalError"
 
@@ -156,7 +165,8 @@ paths:
         Reads the `refreshToken` cookie, checks that its session is alive, and
         **rotates** it: the answer brings a new cookie and the old one stops
         working. Presenting an old refresh token of a live session revokes the
-        session, because it means someone kept a copy.
+        session, because it means someone kept a copy. The new cookie keeps
+        the session's expiry: refreshing never extends it.
       security: [] # uses the cookie, not the Bearer token
       parameters:
         - $ref: "#/components/parameters/RefreshCookie"
@@ -185,6 +195,10 @@ paths:
               example:
                 code: session_expired
                 message: Session expired
+        "403":
+          $ref: "#/components/responses/OriginNotAllowed"
+        "429":
+          $ref: "#/components/responses/GeneralTooManyRequests"
         "500":
           $ref: "#/components/responses/InternalError"
 
@@ -202,6 +216,10 @@ paths:
       responses:
         "204":
           description: Session revoked (if there was one) and cookie cleared
+        "403":
+          $ref: "#/components/responses/OriginNotAllowed"
+        "429":
+          $ref: "#/components/responses/GeneralTooManyRequests"
         "500":
           $ref: "#/components/responses/InternalError"
 
@@ -494,7 +512,7 @@ components:
 
   headers:
     RefreshCookie:
-      description: "`refreshToken=<sessionId>.<secret>; Path=/auth; HttpOnly; SameSite=Lax` (`SameSite=None; Secure` in production); lasts 7 days"
+      description: "`refreshToken=<sessionId>.<secret>; Path=/auth; Expires=<end of the session>; HttpOnly; SameSite=Lax` (`SameSite=None; Secure` in production). The session ends 7 days after login, and a refresh does not move that date."
       schema:
         type: string
 
@@ -594,10 +612,11 @@ components:
             code: appointment_not_found
             message: Appointment not found
 
-    TooManyRequests:
+    LoginTooManyRequests:
       description: |
-        Too many failed attempts: 5 per IP in a 15-minute window. Only failed
-        requests (status 400 or higher) count.
+        Too many failed attempts: 5 per IP and email in a 15-minute window.
+        Only failed requests (status 400 or higher) count, and the email is
+        compared trimmed and lowercased.
       content:
         application/json:
           schema:
@@ -605,6 +624,31 @@ components:
           example:
             code: too_many_requests
             message: Too many attempts. Please try again in 15 minutes.
+
+    RegisterTooManyRequests:
+      description: |
+        Too many registrations: 5 per IP in a 15-minute window. Every attempt
+        counts, successful or not.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: too_many_requests
+            message: Too many attempts. Please try again in 15 minutes.
+
+    OriginNotAllowed:
+      description: |
+        The request has an `Origin` header that is not in `CORS_ORIGIN`: a
+        page on another site tried to use the browser's refresh cookie.
+        Requests without `Origin` (curl, servers) are not affected.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: origin_not_allowed
+            message: Origin not allowed
 
     GeneralTooManyRequests:
       description: "General rate limit reached: 100 requests per IP in a 15-minute window."
@@ -635,6 +679,7 @@ components:
             - not_authenticated
             - invalid_token
             - session_expired
+            - origin_not_allowed
             - patient_not_found
             - appointment_not_found
             - route_not_found

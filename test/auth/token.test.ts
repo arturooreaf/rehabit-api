@@ -3,6 +3,8 @@ jest.mock("../../src/common/middlewares/rateLimit.middleware", () =>
 );
 jest.mock("../../src/modules/patients/infra/repositories/patient.repository");
 
+import jwt from "jsonwebtoken";
+import { env } from "../../src/common/config/env";
 import {
   api,
   expiredTokenFor,
@@ -82,5 +84,70 @@ describe("the token on protected routes", () => {
     expect(response.status).toBe(401);
     expect(response.body.code).toBe("invalid_token");
     expect(patients.getAll).not.toHaveBeenCalled();
+  });
+
+  it("refuses a token signed with the right secret but another algorithm", async () => {
+    const token = jwt.sign({ userId: 1 }, env.JWT_SECRET, {
+      algorithm: "HS512",
+      expiresIn: "1h",
+    });
+
+    const response = await api()
+      .get("/patients")
+      .set("Authorization", `Bearer ${token}`);
+
+    expect(response.status).toBe(401);
+    expect(response.body.code).toBe("invalid_token");
+    expect(patients.getAll).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["no userId", {}],
+    ["userId as a string", { userId: "1" }],
+    ["userId zero", { userId: 0 }],
+    ["a negative userId", { userId: -3 }],
+    ["a decimal userId", { userId: 1.5 }],
+    ["userId null", { userId: null }],
+    ["a sessionId that is not a uuid", { userId: 1, sessionId: "abc" }],
+  ])("refuses a correctly signed token with %s", async (_case, payload) => {
+    const token = jwt.sign(payload, env.JWT_SECRET, { expiresIn: "1h" });
+
+    const response = await api()
+      .get("/patients")
+      .set("Authorization", `Bearer ${token}`);
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({
+      code: "invalid_token",
+      message: "Invalid or expired token",
+    });
+    expect(patients.getAll).not.toHaveBeenCalled();
+  });
+
+  it("refuses a correctly signed token whose payload is a plain string", async () => {
+    const token = jwt.sign("7", env.JWT_SECRET);
+
+    const response = await api()
+      .get("/patients")
+      .set("Authorization", `Bearer ${token}`);
+
+    expect(response.status).toBe(401);
+    expect(response.body.code).toBe("invalid_token");
+  });
+
+  it("lets through a token that also carries its session id", async () => {
+    patients.getAll.mockResolvedValue([]);
+    const token = jwt.sign(
+      { userId: 1, sessionId: "11111111-1111-4111-8111-111111111111" },
+      env.JWT_SECRET,
+      { expiresIn: "1h" },
+    );
+
+    const response = await api()
+      .get("/patients")
+      .set("Authorization", `Bearer ${token}`);
+
+    expect(response.status).toBe(200);
+    expect(patients.getAll).toHaveBeenCalledWith(1);
   });
 });

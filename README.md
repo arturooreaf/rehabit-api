@@ -120,10 +120,14 @@ npm run dev              # http://localhost:3000, reloads on save
 | ----------------------------------------------------- | ------------------------------------------------- |
 | `DATABASE_URL`                                        | `postgres://user:password@localhost:5433/rehabit` |
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | Credentials for the database container            |
-| `JWT_SECRET`                                          | Random string, e.g. `openssl rand -base64 32`     |
+| `JWT_SECRET`                                          | 32+ characters, e.g. `openssl rand -base64 32`    |
 | `CORS_ORIGIN`                                         | Allowed origins, comma-separated                  |
 | `RESEND_API_KEY` / `RESEND_FROM`                      | Resend credentials and sender address             |
 | `PORT`                                                | Optional, defaults to `3000`                      |
+| `TRUST_PROXY`                                         | Optional, `false` by default; `1` behind Render   |
+| `NODE_ENV` / `LOG_LEVEL`                              | Optional; see `.env.example`                      |
+
+They are validated once at startup: a missing or invalid one stops the API with the variable's name, never its value. Full list in [`docs/reference/commands.md`](docs/reference/commands.md#the-environment-variables).
 
 ## API
 
@@ -167,11 +171,14 @@ Locally, the integration tests read `DATABASE_URL` from `.env.test`, for example
 
 ## Security
 
-- Passwords hashed with **bcrypt**; never stored in plain text.
-- **Short-lived access tokens** (15 minutes) and **server-side sessions** that can be revoked at any time.
-- **Refresh tokens stored only as SHA-256 hashes**, compared in constant time, and sent in an `httpOnly`, `SameSite` cookie scoped to `/auth`.
+- Passwords hashed with **bcrypt**; never stored in plain text. A login for an unknown email still runs a bcrypt compare against a dummy hash, so neither the answer nor its timing reveals which emails have accounts.
+- **Short-lived access tokens** (15 minutes) signed and verified only with **HS256**, with the payload checked by zod, and **server-side sessions** that can be revoked at any time.
+- **Refresh tokens stored only as SHA-256 hashes**, compared in constant time, and sent in an `httpOnly`, `SameSite` cookie scoped to `/auth` that expires with its session.
+- **Origin check** on `/auth/refresh` and `/auth/logout`: a page on another site cannot make the browser use the cookie (`403 origin_not_allowed`).
 - **Parameterized queries** (`$1`, `$2`) everywhere, so input is never interpreted as SQL.
-- **Rate limiting** on authentication endpoints against brute force.
+- **Rate limiting**: login per IP + email (failed attempts only), register per IP (every attempt), 100 requests per IP elsewhere. `X-Forwarded-For` is only believed when `TRUST_PROXY` says a proxy is there.
+- **Security headers** with helmet (CSP, HSTS, `nosniff`, no framing) and no `X-Powered-By`.
+- **Logs without personal data or secrets:** passwords, tokens, cookies, hashes and PostgreSQL error details are redacted, and accounts are logged by id, never by email. Every request has an `X-Trace-Id`.
 - **Every input validated with zod** before it reaches a service: types, lengths matching the database columns, ids that fit an `integer`, unknown fields dropped.
 - **Errors that leak nothing:** every error is `{ code, message }` with a stable code, and a single handler answers unexpected failures with a bare `500 internal_error`.
 - **CORS** restricted to the configured origins.
@@ -187,7 +194,7 @@ sequenceDiagram
 
     C->>A: POST /auth/login (email, password)
     A->>DB: create session (refresh token stored as SHA-256 hash)
-    A-->>C: access token (15 min) + refresh cookie (httpOnly, 7 days)
+    A-->>C: access token (15 min) + refresh cookie (httpOnly, until the session ends)
 
     Note over C,A: the access token expires
     C->>A: POST /auth/refresh (cookie)

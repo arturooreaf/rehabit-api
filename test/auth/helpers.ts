@@ -32,6 +32,8 @@ export function aSession(overrides: Partial<Session> = {}): Session {
     id: SESSION_ID,
     userId: 7,
     refreshTokenHash: hashRefreshSecret("the-current-secret"),
+    previousRefreshTokenHash: null,
+    rotatedAt: null,
     expiresAt: new Date(Date.now() + 60 * 60 * 1000),
     revokedAt: null,
     lastUsedAt: null,

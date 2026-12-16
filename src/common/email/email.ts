@@ -1,5 +1,5 @@
 import { resendClient } from "./resend.client";
-import { RESEND_FROM } from "../config/env";
+import { env } from "../config/env";
 import { logger } from "../logger";
 
 export type EmailMessage = {
@@ -15,7 +15,7 @@ export async function sendEmail(
   message: EmailMessage,
 ): Promise<SendEmailResult> {
   const { data: sent, error } = await resendClient.emails.send({
-    from: RESEND_FROM,
+    from: env.RESEND_FROM,
     to: message.to,
     subject: message.subject,
     text: message.text,

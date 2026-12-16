@@ -29,10 +29,17 @@ export type LoginResult =
       outcome: "logged_in";
       token: string;
       refreshToken: string;
+      sessionExpiresAt: Date;
       user: UserView;
     }
   | { outcome: "invalid_credentials" };
 
 export type RefreshResult =
-  | { outcome: "refreshed"; token: string; refreshToken: string }
+  | {
+      outcome: "refreshed";
+      token: string;
+      refreshToken: string;
+      sessionExpiresAt: Date;
+    }
+  | { outcome: "refreshed_within_grace"; token: string }
   | { outcome: "invalid" };

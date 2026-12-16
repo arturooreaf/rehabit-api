@@ -55,6 +55,9 @@ describe("a session from login to logout", () => {
       .set("Cookie", stolenCopy)
       .expect(200);
 
+    await pool.query(
+      "UPDATE sessions SET rotated_at = now() - interval '31 seconds'",
+    );
     await browser.post("/auth/refresh").expect(401);
     await request(app)
       .post("/auth/refresh")
@@ -62,6 +65,21 @@ describe("a session from login to logout", () => {
       .expect(401);
     const session = await pool.query("SELECT revoked_at FROM sessions");
     expect(session.rows[0].revoked_at).not.toBeNull();
+  });
+
+  it("keeps the session alive when two tabs refresh at the same time", async () => {
+    const browser = await registerAndLogin();
+
+    const [first, second] = await Promise.all([
+      browser.post("/auth/refresh"),
+      browser.post("/auth/refresh"),
+    ]);
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    const session = await pool.query("SELECT revoked_at FROM sessions");
+    expect(session.rows[0].revoked_at).toBeNull();
+    await browser.post("/auth/refresh").expect(200);
   });
 
   it("keeps the sessions of two devices apart", async () => {

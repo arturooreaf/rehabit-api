@@ -159,6 +159,16 @@ curl -s -b cookies.txt -c cookies.txt -X POST http://localhost:3000/auth/logout
 | ----------------------------------------------- | ------ | --------------------------------------------- |
 | Missing, malformed, expired, revoked or unknown | 401    | `session_expired`                             |
 | An old one (already rotated) of a live session  | 401    | `session_expired`, and the session is revoked |
+| Sent from a page whose `Origin` is not allowed  | 403    | `origin_not_allowed`, and nothing is touched  |
+
+The cookie's `Expires` is the end of the session. A refresh gives a new
+cookie with the **same** date, so the browser drops it exactly when the
+server would refuse it.
+
+`/auth/refresh` and `/auth/logout` only accept an `Origin` header listed in
+`CORS_ORIGIN`. A browser always sends it on a cross-site `POST`, so another
+site cannot make the browser use the cookie. `curl` sends none and is not
+affected.
 
 ### 2.5 Responses without a valid token
 
@@ -348,17 +358,25 @@ client can choose who receives an email or what it says.
 
 ### 6.1 Rate limiting
 
-| Scope                              | Limit                 | Window |
-| ---------------------------------- | --------------------- | ------ |
-| `/auth/login` and `/auth/register` | 5 **failed** attempts | 15 min |
-| Rest of the API                    | 100 requests          | 15 min |
+| Scope            | Limit                                | Window |
+| ---------------- | ------------------------------------ | ------ |
+| `/auth/login`    | 5 **failed** attempts per IP + email | 15 min |
+| `/auth/register` | 5 attempts per IP, successful too    | 15 min |
+| Rest of the API  | 100 requests per IP                  | 15 min |
 
 When exceeded, it returns **429 Too Many Requests** with code
 `too_many_requests`.
 
-The authentication limiter is configured with `skipSuccessfulRequests`, so it
-only counts failed attempts: a legitimate user is not locked out for logging
-in repeatedly, but a brute-force attack is.
+The login limiter uses `skipSuccessfulRequests`, so it only counts failed
+attempts: a legitimate user is not locked out for logging in repeatedly, but
+a brute-force attack is. It counts per IP **and** email (trimmed and
+lowercased), so two physios behind the same clinic router do not lock each
+other out. Registration counts every attempt, because a script creating
+accounts is the one that succeeds. `/auth/refresh` only has the general
+limit: its secret cannot be guessed and a reused one revokes the session.
+
+The IP is the one that reaches the API unless `TRUST_PROXY` says a proxy is
+in front (Render: `1`). Only then is `X-Forwarded-For` believed.
 
 Check:
 
@@ -411,8 +429,15 @@ Every request produces an entry with method, path, status code and duration:
 In development the output is formatted to be readable. In production it emits
 one line of JSON per event, ready to be ingested by analysis tools.
 
-The `password` and `token` fields and the `Authorization` header are redacted
-automatically before being written.
+Passwords (also nested in other objects), tokens, refresh tokens, the
+password and refresh-token hashes, the `Authorization`, `Cookie` and
+`Set-Cookie` headers and the `detail` of PostgreSQL errors (it quotes the
+offending values) are redacted automatically before being written. Emails
+are never logged: the `userId` identifies the account.
+
+Every response carries its id in the `X-Trace-Id` header, also the 400 of a
+broken JSON body and the `/docs` pages, so a report from a user can be
+matched to its log lines.
 
 Invalid or expired tokens are logged at `warn` level, not `error`: they are
 an expected and frequent situation, and classifying them as errors would make
@@ -476,6 +501,7 @@ for people, which may change.
 | 401    | `not_authenticated`     | No `Authorization: Bearer` header                        |
 | 401    | `invalid_token`         | The access token is invalid or expired                   |
 | 401    | `session_expired`       | The refresh cookie is missing or its session ended       |
+| 403    | `origin_not_allowed`    | Refresh or logout sent from an origin not in CORS_ORIGIN |
 | 404    | `patient_not_found`     | Not one of your patients                                 |
 | 404    | `appointment_not_found` | Not an appointment of one of your patients               |
 | 404    | `route_not_found`       | No such path or method                                   |
@@ -518,5 +544,9 @@ The token has expired. Log in again (section 2.3).
 
 ### 429 on authentication
 
-The failed-attempt limit has been reached. Wait 15 minutes or restart the
-process, since the counter lives in memory.
+The failed-attempt limit for that email has been reached (or, for register,
+the attempt limit for your IP). Wait 15 minutes or restart the process,
+since the counter lives in memory.
+
+If **every** user gets 429 at once in production, check `TRUST_PROXY`:
+without it the API sees the proxy's IP for everybody.

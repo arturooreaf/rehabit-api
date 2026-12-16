@@ -2,11 +2,13 @@ jest.mock("../../src/modules/auth/infra/repositories/user.repository");
 jest.mock("../../src/modules/auth/infra/repositories/session.repository");
 
 import { api } from "../helpers";
+import { aUser } from "../builders";
 import {
   aUserWithPassword,
   givenNewSessionsAreSaved,
   givenUsers,
   PASSWORD,
+  users,
 } from "./helpers";
 
 const email = "laura.fisio@example.com";
@@ -69,6 +71,117 @@ describe("login and register attempts", () => {
       .send({ email, password: PASSWORD });
 
     expect(response.status).toBe(200);
+  });
+});
+
+describe("login attempts per account", () => {
+  const failLoginFiveTimes = async (
+    ip: ReturnType<typeof fromANewIp>,
+    loginEmail: string,
+  ) => {
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      await api()
+        .post("/auth/login")
+        .set(ip)
+        .send({ email: loginEmail, password: "wrong" });
+    }
+  };
+
+  it("do not lock another physio out from the same IP", async () => {
+    const colleague = "pablo.fisio@example.com";
+    givenUsers(
+      await aUserWithPassword(PASSWORD, { email }),
+      await aUserWithPassword(PASSWORD, { id: 2, email: colleague }),
+    );
+    const clinicRouter = fromANewIp();
+    await failLoginFiveTimes(clinicRouter, email);
+
+    const response = await api()
+      .post("/auth/login")
+      .set(clinicRouter)
+      .send({ email: colleague, password: PASSWORD });
+
+    expect(response.status).toBe(200);
+  });
+
+  it("count the same email in other case and with spaces as one account", async () => {
+    givenUsers(await aUserWithPassword(PASSWORD, { email }));
+    const ip = fromANewIp();
+    await failLoginFiveTimes(ip, email);
+
+    const response = await api()
+      .post("/auth/login")
+      .set(ip)
+      .send({ email: "  LAURA.Fisio@Example.COM ", password: PASSWORD });
+
+    expect(response.status).toBe(429);
+  });
+
+  it("still count bodies without an email", async () => {
+    const ip = fromANewIp();
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      const response = await api()
+        .post("/auth/login")
+        .set(ip)
+        .send({ password: "wrong" });
+      expect(response.status).toBe(400);
+    }
+
+    const sixth = await api()
+      .post("/auth/login")
+      .set(ip)
+      .send({ email: 42, password: "wrong" });
+
+    expect(sixth.status).toBe(429);
+  });
+});
+
+describe("register attempts", () => {
+  const registration = (n: number) => ({
+    email: `new.physio.${n}@example.com`,
+    password: "Long-enough-2026",
+    name: "Nuevo Fisio",
+  });
+
+  it("count successful registrations too and block the sixth from one IP", async () => {
+    givenUsers();
+    users.create.mockImplementation(async (newUser) => aUser(newUser));
+    const ip = fromANewIp();
+
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      const response = await api()
+        .post("/auth/register")
+        .set(ip)
+        .send(registration(attempt));
+      expect(response.status).toBe(201);
+    }
+    const sixth = await api()
+      .post("/auth/register")
+      .set(ip)
+      .send(registration(6));
+
+    expect(sixth.status).toBe(429);
+    expect(sixth.body.code).toBe("too_many_requests");
+    expect(users.create).toHaveBeenCalledTimes(5);
+  });
+
+  it("have their own budget: failed logins do not block registering", async () => {
+    givenUsers(await aUserWithPassword(PASSWORD, { email }));
+    users.create.mockImplementation(async (newUser) => aUser(newUser));
+    const ip = fromANewIp();
+    for (let attempt = 1; attempt <= 6; attempt++) {
+      await api()
+        .post("/auth/login")
+        .set(ip)
+        .send({ email, password: "wrong" });
+    }
+
+    const response = await api()
+      .post("/auth/register")
+      .set(ip)
+      .send(registration(99));
+
+    expect(response.status).toBe(201);
   });
 });
 

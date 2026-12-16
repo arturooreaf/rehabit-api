@@ -24,6 +24,8 @@ describe("session repository", () => {
       id: created.id,
       userId: user.id,
       refreshTokenHash: hashOf("a"),
+      previousRefreshTokenHash: null,
+      rotatedAt: null,
       expiresAt,
       revokedAt: null,
       lastUsedAt: null,
@@ -67,6 +69,8 @@ describe("session repository", () => {
     expect(rotated?.refreshTokenHash).toBe(hashOf("b"));
     expect(rotated?.lastUsedAt).toBeInstanceOf(Date);
     expect(rotated?.expiresAt).toEqual(session.expiresAt);
+    expect(rotated?.previousRefreshTokenHash).toBe(hashOf("a"));
+    expect(rotated?.rotatedAt).toBeInstanceOf(Date);
   });
 
   it("does not rotate when the hash already changed (two refreshes at once)", async () => {

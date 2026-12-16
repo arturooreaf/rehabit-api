@@ -2,6 +2,7 @@ import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import * as userRepository from "./infra/repositories/user.repository";
 import * as sessionRepository from "./infra/repositories/session.repository";
+import type { Session } from "./types/session.types";
 import {
   buildRefreshToken,
   generateRefreshSecret,
@@ -9,7 +10,6 @@ import {
   parseRefreshToken,
   refreshSecretMatches,
 } from "./refresh-token";
-import { REFRESH_TOKEN_TTL_DAYS } from "./refresh-cookie";
 import { logger } from "../../common/logger";
 import {
   LoginInput,
@@ -21,15 +21,17 @@ import {
   UserView,
 } from "./types/user.types";
 
-import { JWT_SECRET } from "../../common/config/env";
+import { env } from "../../common/config/env";
 
 export async function register(
   input: RegisterUserInput,
 ): Promise<RegisterResult> {
   const existingUser = await userRepository.findByEmail(input.email);
   if (existingUser) {
+    // The userId is enough to investigate; an email in the logs is personal
+    // data that outlives the account.
     logger.warn(
-      { email: input.email },
+      { userId: existingUser.id },
       "Registration rejected: email already exists",
     );
     return { outcome: "email_taken" };
@@ -46,10 +48,7 @@ export async function register(
     });
   } catch (error) {
     if (isUniqueViolation(error)) {
-      logger.warn(
-        { email: input.email },
-        "Registration rejected: email registered concurrently",
-      );
+      logger.warn("Registration rejected: email registered concurrently");
       return { outcome: "email_taken" };
     }
     throw error;
@@ -64,9 +63,16 @@ export async function register(
 }
 
 export async function login(input: LoginInput): Promise<LoginResult> {
+  // Hash of a random string nobody kept, with the same cost as register.
+  // Without it an unknown email answers ~100 ms faster than a wrong
+  // password, and the response time would reveal which emails have accounts.
+  const dummyPasswordHash =
+    "$2b$10$.xNntGLY0UUprZCI9lt4v.bth010Tk05RJSJvxpx8cyh5hvG4FqhO";
+
   const user = await userRepository.findByEmail(input.email);
   if (!user) {
-    logger.warn({ email: input.email }, "Login failed: email does not exist");
+    await bcrypt.compare(input.password, dummyPasswordHash);
+    logger.warn("Login failed: email does not exist");
     return { outcome: "invalid_credentials" };
   }
 
@@ -92,6 +98,7 @@ export async function login(input: LoginInput): Promise<LoginResult> {
     outcome: "logged_in",
     token: signAccessToken(user.id, session.id),
     refreshToken: buildRefreshToken(session.id, refreshSecret),
+    sessionExpiresAt: session.expiresAt,
     user: toUserView(user),
   };
 }
@@ -105,9 +112,7 @@ export async function refresh(
   }
 
   const session = await sessionRepository.findById(parsed.sessionId);
-  const isUsable =
-    session && !session.revokedAt && session.expiresAt > new Date();
-  if (!isUsable) {
+  if (!session || !isUsable(session)) {
     logger.info(
       { sessionId: parsed.sessionId },
       "Refresh refused: session ended",
@@ -115,30 +120,43 @@ export async function refresh(
     return { outcome: "invalid" };
   }
 
-  if (!refreshSecretMatches(parsed.secret, session.refreshTokenHash)) {
-    await sessionRepository.revoke(session.id);
-    logger.warn(
-      { sessionId: session.id, userId: session.userId },
-      "Refresh token reused: session revoked",
+  if (refreshSecretMatches(parsed.secret, session.refreshTokenHash)) {
+    const newSecret = generateRefreshSecret();
+    const rotated = await sessionRepository.rotate(
+      session.id,
+      session.refreshTokenHash,
+      hashRefreshSecret(newSecret),
     );
+    if (rotated) {
+      return {
+        outcome: "refreshed",
+        token: signAccessToken(session.userId, session.id),
+        refreshToken: buildRefreshToken(session.id, newSecret),
+        sessionExpiresAt: rotated.expiresAt,
+      };
+    }
+
+    const rotatedByOtherRequest = await sessionRepository.findById(session.id);
+    if (
+      rotatedByOtherRequest &&
+      isUsable(rotatedByOtherRequest) &&
+      isPreviousSecretWithinGrace(rotatedByOtherRequest, parsed.secret)
+    ) {
+      return refreshedWithinGrace(rotatedByOtherRequest);
+    }
     return { outcome: "invalid" };
   }
 
-  const newSecret = generateRefreshSecret();
-  const rotated = await sessionRepository.rotate(
-    session.id,
-    session.refreshTokenHash,
-    hashRefreshSecret(newSecret),
+  if (isPreviousSecretWithinGrace(session, parsed.secret)) {
+    return refreshedWithinGrace(session);
+  }
+
+  await sessionRepository.revoke(session.id);
+  logger.warn(
+    { sessionId: session.id, userId: session.userId },
+    "Refresh token reused: session revoked",
   );
-  if (!rotated) {
-    return { outcome: "invalid" };
-  }
-
-  return {
-    outcome: "refreshed",
-    token: signAccessToken(session.userId, session.id),
-    refreshToken: buildRefreshToken(session.id, newSecret),
-  };
+  return { outcome: "invalid" };
 }
 
 export async function logout(refreshToken: string | undefined): Promise<void> {
@@ -150,11 +168,40 @@ export async function logout(refreshToken: string | undefined): Promise<void> {
   const session = await sessionRepository.findById(parsed.sessionId);
   if (
     session &&
-    refreshSecretMatches(parsed.secret, session.refreshTokenHash)
+    (refreshSecretMatches(parsed.secret, session.refreshTokenHash) ||
+      isPreviousSecretWithinGrace(session, parsed.secret))
   ) {
     await sessionRepository.revoke(session.id);
     logger.info({ sessionId: session.id, userId: session.userId }, "Logout");
   }
+}
+
+function isUsable(session: Session): boolean {
+  return !session.revokedAt && session.expiresAt > new Date();
+}
+
+function isPreviousSecretWithinGrace(
+  session: Session,
+  secret: string,
+): boolean {
+  const rotationGraceMs = 30 * 1000;
+  return (
+    session.previousRefreshTokenHash !== null &&
+    session.rotatedAt !== null &&
+    Date.now() - session.rotatedAt.getTime() < rotationGraceMs &&
+    refreshSecretMatches(secret, session.previousRefreshTokenHash)
+  );
+}
+
+function refreshedWithinGrace(session: Session): RefreshResult {
+  logger.info(
+    { sessionId: session.id, userId: session.userId },
+    "Refresh with the previous token within the grace window",
+  );
+  return {
+    outcome: "refreshed_within_grace",
+    token: signAccessToken(session.userId, session.id),
+  };
 }
 
 function toUserView(user: User): UserView {
@@ -162,12 +209,16 @@ function toUserView(user: User): UserView {
 }
 
 function signAccessToken(userId: number, sessionId: string): string {
-  return jwt.sign({ userId, sessionId }, JWT_SECRET, { expiresIn: "15m" });
+  return jwt.sign({ userId, sessionId }, env.JWT_SECRET, {
+    algorithm: "HS256",
+    expiresIn: "15m",
+  });
 }
 
 function refreshTokenExpiry(): Date {
+  const refreshTokenTtlDays = 7;
   const dayInMs = 24 * 60 * 60 * 1000;
-  return new Date(Date.now() + REFRESH_TOKEN_TTL_DAYS * dayInMs);
+  return new Date(Date.now() + refreshTokenTtlDays * dayInMs);
 }
 
 function isUniqueViolation(error: unknown): boolean {

@@ -1,17 +1,57 @@
 import dotenv from "dotenv";
-const envFile = process.env.NODE_ENV === "test" ? ".env.test" : ".env";
+import { z } from "zod";
 
-dotenv.config({ path: envFile, quiet: true });
-export function requireEnv(name: string): string {
-  const value = process.env[name];
-  if (!value) {
-    throw new Error(`Environment variable ${name} is not defined`);
+const envSchema = z.object({
+  NODE_ENV: z
+    .enum(["development", "production", "test"])
+    .default("development"),
+  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  LOG_LEVEL: z
+    .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
+    .optional(),
+  TRUST_PROXY: z
+    .string()
+    .regex(/^(true|false|\d+)$/, "Must be true, false or a number of proxies")
+    .default("false")
+    .transform((value): boolean | number => {
+      if (value === "true") return true;
+      if (value === "false") return false;
+      return Number(value);
+    }),
+  JWT_SECRET: z.string().min(32),
+  DATABASE_URL: z.url(),
+  CORS_ORIGIN: z
+    .string()
+    .transform((value) => value.split(",").map((origin) => origin.trim()))
+    .pipe(z.array(z.url()).min(1)),
+  RESEND_API_KEY: z.string().min(1),
+  RESEND_FROM: z.string().min(1),
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+export function parseEnv(source: NodeJS.ProcessEnv): Env {
+  const definedValues: Record<string, string> = {};
+  for (const [name, value] of Object.entries(source)) {
+    if (value !== undefined && value !== "") {
+      definedValues[name] = value;
+    }
   }
-  return value;
+
+  const parsed = envSchema.safeParse(definedValues);
+  if (!parsed.success) {
+    const problems: string[] = [];
+    for (const issue of parsed.error.issues) {
+      problems.push(`  - ${issue.path.join(".")}: ${issue.message}`);
+    }
+    throw new Error(`Invalid environment variables:\n${problems.join("\n")}`);
+  }
+  return parsed.data;
 }
-export const CORS_ORIGIN = requireEnv("CORS_ORIGIN");
-export const JWT_SECRET = requireEnv("JWT_SECRET");
-export const DATABASE_URL = requireEnv("DATABASE_URL");
-export const RESEND_API_KEY = requireEnv("RESEND_API_KEY");
-export const RESEND_FROM = requireEnv("RESEND_FROM");
-export const IS_PRODUCTION = process.env.NODE_ENV === "production";
+
+dotenv.config({
+  path: process.env.NODE_ENV === "test" ? ".env.test" : ".env",
+  quiet: true,
+});
+
+export const env = parseEnv(process.env);

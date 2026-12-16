@@ -6,7 +6,7 @@ jest.mock("../../src/modules/auth/infra/repositories/session.repository");
 jest.mock("../../src/modules/patients/infra/repositories/patient.repository");
 
 import jwt from "jsonwebtoken";
-import { JWT_SECRET } from "../../src/common/config/env";
+import { env } from "../../src/common/config/env";
 import { api, bearer, invalidInputAt } from "../helpers";
 import { patients } from "../patients/helpers";
 import { hashRefreshSecret } from "../../src/modules/auth/refresh-token";
@@ -49,11 +49,22 @@ describe("POST /auth/login", () => {
 
     const payload = jwt.verify(
       response.body.token,
-      JWT_SECRET,
+      env.JWT_SECRET,
     ) as jwt.JwtPayload;
     expect(payload.userId).toBe(7);
     expect(payload.sessionId).toBe(SESSION_ID);
     expect(payload.exp! - payload.iat!).toBe(15 * 60);
+  });
+
+  it("signs the token with HS256", async () => {
+    givenUsers(await aUserWithPassword(PASSWORD, { id: 7, email }));
+
+    const response = await api()
+      .post("/auth/login")
+      .send({ email, password: PASSWORD });
+
+    const decoded = jwt.decode(response.body.token, { complete: true });
+    expect(decoded?.header.alg).toBe("HS256");
   });
 
   it("sets the refresh token in an httpOnly cookie that only goes to /auth", async () => {
@@ -69,6 +80,23 @@ describe("POST /auth/login", () => {
     expect(cookie).toContain("Path=/auth");
     expect(cookie).toContain("SameSite=Lax");
     expect(response.body).not.toHaveProperty("refreshToken");
+  });
+
+  it("makes the cookie expire when the session it belongs to expires", async () => {
+    givenUsers(await aUserWithPassword(PASSWORD, { id: 7, email }));
+
+    const response = await api()
+      .post("/auth/login")
+      .send({ email, password: PASSWORD });
+
+    const savedExpiry = sessions.create.mock.calls[0]?.[0].expiresAt;
+    const sevenDaysInMs = 7 * 24 * 60 * 60 * 1000;
+    expect(savedExpiry!.getTime() - Date.now()).toBeGreaterThan(
+      sevenDaysInMs - 60_000,
+    );
+    const cookie = response.headers["set-cookie"]?.[0] ?? "";
+    expect(cookie).toContain(`Expires=${savedExpiry!.toUTCString()}`);
+    expect(cookie).not.toContain("Max-Age");
   });
 
   it("saves only the hash of the refresh secret, never the secret", async () => {

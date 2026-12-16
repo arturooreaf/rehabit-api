@@ -23,7 +23,10 @@ export async function login(
   if (result.outcome === "invalid_credentials") {
     return sendError(res, 401, "invalid_credentials", "Invalid credentials");
   }
-  res.cookie(REFRESH_COOKIE_NAME, result.refreshToken, refreshCookieOptions);
+  res.cookie(REFRESH_COOKIE_NAME, result.refreshToken, {
+    ...refreshCookieOptions,
+    expires: result.sessionExpiresAt,
+  });
   res.status(200).json({ token: result.token, user: result.user });
 }
 
@@ -33,7 +36,15 @@ export async function refresh(req: Request, res: Response) {
     res.clearCookie(REFRESH_COOKIE_NAME, refreshCookieOptions);
     return sendError(res, 401, "session_expired", "Session expired");
   }
-  res.cookie(REFRESH_COOKIE_NAME, result.refreshToken, refreshCookieOptions);
+  if (result.outcome === "refreshed_within_grace") {
+    return res.status(200).json({ token: result.token });
+  }
+  // The session's absolute expiry, not a fresh 7 days: refreshing must not
+  // keep the cookie alive past the session the server will still accept.
+  res.cookie(REFRESH_COOKIE_NAME, result.refreshToken, {
+    ...refreshCookieOptions,
+    expires: result.sessionExpiresAt,
+  });
   res.status(200).json({ token: result.token });
 }
 

@@ -58,7 +58,9 @@ before the integration tests start.
 
 - **Unit tests:** `test/setup-env.ts` sets `NODE_ENV=test`, `LOG_LEVEL=silent`
   and fake values for every variable, with a random `JWT_SECRET` on every
-  run. `DATABASE_URL` points nowhere on purpose: a query that escapes a mock
+  run. It sets `TRUST_PROXY=1` like Render, so each rate-limit test picks its
+  own IP with `X-Forwarded-For`; `test/auth/trust-proxy.test.ts` checks the
+  default `false`, where that header changes nothing. `DATABASE_URL` points nowhere on purpose: a query that escapes a mock
   fails loudly instead of touching a real database.
 - **Integration tests:** `test/integration/setup-env.ts` reads
   `DATABASE_URL` from `.env.test` (locally, not committed) or from the
@@ -301,7 +303,7 @@ Both return `200` with the body. Only the first one includes the
 
 ### 14 · Rate limiter
 
-> Run it last: it blocks login for 15 minutes.
+> Run it last: it blocks login for that email from your IP for 15 minutes.
 
 ```bash
 for i in {1..6}; do
