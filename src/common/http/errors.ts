@@ -1,7 +1,5 @@
 import type { Response } from "express";
 
-// Clients branch on the code, never on the message, so a code is never
-// renamed once it ships. docs/openapi.yaml lists the same values.
 export type ErrorCode =
   | "invalid_input"
   | "invalid_json"

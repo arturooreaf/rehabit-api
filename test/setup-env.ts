@@ -1,10 +1,5 @@
 import { randomBytes } from "node:crypto";
 
-// Runs before every unit test file (jest.config.js -> setupFiles).
-// The values are fake and random on every run, so no real secret is ever
-// needed to run the tests. The repositories are mocked in these tests, so
-// DATABASE_URL points nowhere on purpose: a query that escapes a mock fails
-// loudly instead of touching a real database.
 Object.assign(process.env, {
   NODE_ENV: "test",
   LOG_LEVEL: "silent",

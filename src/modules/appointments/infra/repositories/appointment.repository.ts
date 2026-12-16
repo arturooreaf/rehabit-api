@@ -6,9 +6,6 @@ import {
   UpdateAppointmentInput,
 } from "../../types/appointment.types";
 
-// Appointments have no owner column: ownership comes from their patient, so
-// every query reaches patients.owner_id through the patient_id join.
-
 interface AppointmentRow {
   id: number;
   patient_id: number;
@@ -59,9 +56,6 @@ export async function getById(
   return toAppointment(foundRow);
 }
 
-// Returns undefined when the patient is missing or belongs to someone else.
-// Checking and inserting in one statement leaves no gap for the patient to
-// change owner in between.
 export async function create(
   input: CreateAppointmentInput,
   ownerId: number,

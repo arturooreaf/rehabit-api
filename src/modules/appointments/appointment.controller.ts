@@ -40,7 +40,6 @@ export async function createAppointment(
 ) {
   const ownerId = requireUserId(req);
   const result = await appointmentService.createAppointment(req.body, ownerId);
-  // Another owner's patient answers the same 404 as a missing one.
   if (result.outcome === "patient_not_found") {
     return sendError(res, 404, "patient_not_found", "Patient not found");
   }

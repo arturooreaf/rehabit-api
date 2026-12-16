@@ -2,7 +2,6 @@ import type { NextFunction, Request, Response } from "express";
 import errorHandler from "../../src/common/middlewares/error.middleware";
 import { logger } from "../../src/common/logger";
 
-// A pure unit test: the handler alone, with hand-made req, res and next.
 function fakeResponse(headersSent = false) {
   const res = { headersSent } as Response;
   res.status = jest.fn().mockReturnValue(res);
@@ -16,7 +15,6 @@ function run(err: unknown, res = fakeResponse()) {
   return { res, next };
 }
 
-// What express.json() throws: an Error with a type and its own status.
 function bodyParserError(type: string, status: number) {
   return Object.assign(new Error("parser details"), { type, status });
 }

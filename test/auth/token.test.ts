@@ -13,10 +13,6 @@ import {
 } from "../helpers";
 import { patients } from "../patients/helpers";
 
-// authMiddleware, tested through a protected route (GET /patients).
-
-// A token with "alg": "none" has no signature at all. A classic attack:
-// it must never be accepted.
 function unsignedToken(userId: number): string {
   const encode = (part: object) =>
     Buffer.from(JSON.stringify(part)).toString("base64url");

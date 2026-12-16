@@ -17,8 +17,6 @@ function toUser(row: UserRow): User {
   };
 }
 
-// lower(email) matches the unique index, and finds accounts stored with
-// capitals before emails were lowercased on the way in.
 export async function findByEmail(email: string): Promise<User | undefined> {
   const result = await pool.query<UserRow>(
     `SELECT id, email, password_hash, name

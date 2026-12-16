@@ -11,8 +11,6 @@ interface PatientRow {
   name: string;
   age: number;
   diagnosis: string | null;
-  // Nullable in the table, but every query filters by owner_id, so a row
-  // that reaches the mapper always has one.
   owner_id: number;
 }
 

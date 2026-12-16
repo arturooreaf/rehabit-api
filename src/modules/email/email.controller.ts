@@ -8,7 +8,6 @@ export async function sendEmail(
   res: Response,
 ) {
   const result = await emailService.sendEmail(req.body);
-  // 502, not 500: the provider refused the email, this API did not fail.
   if (result.outcome === "rejected") {
     return sendError(res, 502, "email_not_sent", "Could not send email");
   }
