@@ -1,23 +1,27 @@
 import { Router } from "express";
 import * as authController from "./auth.controller";
-import { authLimiter } from "../../common/middlewares/rateLimit.middleware";
+import {
+  loginLimiter,
+  registerLimiter,
+} from "../../common/middlewares/rateLimit.middleware";
+import { requireAllowedOrigin } from "../../common/middlewares/origin.middleware";
 import { validate } from "../../common/middlewares/validate.middleware";
 import { loginSchema, registerSchema } from "./auth.schemas";
 
 const router = Router();
 router.post(
   "/register",
-  authLimiter,
+  registerLimiter,
   validate({ body: registerSchema }),
   authController.register,
 );
 router.post(
   "/login",
-  authLimiter,
+  loginLimiter,
   validate({ body: loginSchema }),
   authController.login,
 );
-router.post("/refresh", authController.refresh);
-router.post("/logout", authController.logout);
+router.post("/refresh", requireAllowedOrigin, authController.refresh);
+router.post("/logout", requireAllowedOrigin, authController.logout);
 
 export default router;

@@ -191,6 +191,29 @@ only the container does. Inside, `sh -c` does expand it, with the real value.
 The double quotes around the variable (`"$POSTGRES_USER"`) protect the value
 in case it has spaces, so it arrives as a single argument.
 
+### The environment variables
+
+`src/common/config/env.ts` reads them once, at startup, and checks them with
+zod. A missing or wrong one stops the process with a message that names the
+variable and the rule, never the value. An empty value (`NAME=` copied from
+`.env.example`) counts as not set.
+
+| Variable                         | Required | Rule                                                                                                 |
+| -------------------------------- | :------: | ---------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                       |    no    | `development` (default), `production` or `test`                                                      |
+| `PORT`                           |    no    | Integer 1-65535, default `3000`                                                                      |
+| `LOG_LEVEL`                      |    no    | Pino level; default `info` in production, `debug` elsewhere                                          |
+| `TRUST_PROXY`                    |    no    | `false` (default), `true` or a number of proxy hops. **`1` on Render**; never set it without a proxy |
+| `DATABASE_URL`                   |   yes    | A URL                                                                                                |
+| `JWT_SECRET`                     |   yes    | At least 32 characters: `openssl rand -base64 32`                                                    |
+| `CORS_ORIGIN`                    |   yes    | Comma-separated URLs; also the origins `/auth/refresh` and `/auth/logout` accept                     |
+| `RESEND_API_KEY` / `RESEND_FROM` |   yes    | Not empty                                                                                            |
+
+Without `TRUST_PROXY=1` behind Render's proxy, every user shares the proxy's
+IP and the rate limits block them all together. With it and no proxy, any
+client can write its own `X-Forwarded-For` and start a fresh limit on every
+request.
+
 ### The .env.test
 
 Used by the integration tests only. The only value they read from it is
@@ -234,7 +257,7 @@ databases, one mechanism:
 | ---------------------------------- | ------------------------------- | ----------------- | ------------------------------------------------------------------------------------------------- |
 | Development (`npm run dev`)        | me, with `docker compose up -d` | `rehabit_dev`     | `.env`                                                                                            |
 | Tests (`npm run test:integration`) | Jest, with `NODE_ENV=test`      | `rehabit_test`    | `.env.test` locally (loaded by `test/integration/setup-env.ts`), the workflow's environment in CI |
-| Production (Render)                | Render, 24/7, I do not start it | `rehabit-db-prod` | variable set by hand in the Render dashboard                                                      |
+| Production (Render)                | Render, 24/7, I do not start it | `rehabit-db-prod` | variable set by hand in the Render dashboard (together with `TRUST_PROXY=1`)                      |
 
 None of the three knows the other two exist. The code is identical in all
 three places; the only thing that changes is where that variable comes from.

@@ -9,7 +9,6 @@ import {
   parseRefreshToken,
   refreshSecretMatches,
 } from "./refresh-token";
-import { REFRESH_TOKEN_TTL_DAYS } from "./refresh-cookie";
 import { logger } from "../../common/logger";
 import {
   LoginInput,
@@ -21,15 +20,17 @@ import {
   UserView,
 } from "./types/user.types";
 
-import { JWT_SECRET } from "../../common/config/env";
+import { env } from "../../common/config/env";
 
 export async function register(
   input: RegisterUserInput,
 ): Promise<RegisterResult> {
   const existingUser = await userRepository.findByEmail(input.email);
   if (existingUser) {
+    // The userId is enough to investigate; an email in the logs is personal
+    // data that outlives the account.
     logger.warn(
-      { email: input.email },
+      { userId: existingUser.id },
       "Registration rejected: email already exists",
     );
     return { outcome: "email_taken" };
@@ -46,10 +47,7 @@ export async function register(
     });
   } catch (error) {
     if (isUniqueViolation(error)) {
-      logger.warn(
-        { email: input.email },
-        "Registration rejected: email registered concurrently",
-      );
+      logger.warn("Registration rejected: email registered concurrently");
       return { outcome: "email_taken" };
     }
     throw error;
@@ -64,9 +62,16 @@ export async function register(
 }
 
 export async function login(input: LoginInput): Promise<LoginResult> {
+  // Hash of a random string nobody kept, with the same cost as register.
+  // Without it an unknown email answers ~100 ms faster than a wrong
+  // password, and the response time would reveal which emails have accounts.
+  const dummyPasswordHash =
+    "$2b$10$.xNntGLY0UUprZCI9lt4v.bth010Tk05RJSJvxpx8cyh5hvG4FqhO";
+
   const user = await userRepository.findByEmail(input.email);
   if (!user) {
-    logger.warn({ email: input.email }, "Login failed: email does not exist");
+    await bcrypt.compare(input.password, dummyPasswordHash);
+    logger.warn("Login failed: email does not exist");
     return { outcome: "invalid_credentials" };
   }
 
@@ -92,6 +97,7 @@ export async function login(input: LoginInput): Promise<LoginResult> {
     outcome: "logged_in",
     token: signAccessToken(user.id, session.id),
     refreshToken: buildRefreshToken(session.id, refreshSecret),
+    sessionExpiresAt: session.expiresAt,
     user: toUserView(user),
   };
 }
@@ -138,6 +144,7 @@ export async function refresh(
     outcome: "refreshed",
     token: signAccessToken(session.userId, session.id),
     refreshToken: buildRefreshToken(session.id, newSecret),
+    sessionExpiresAt: rotated.expiresAt,
   };
 }
 
@@ -162,12 +169,16 @@ function toUserView(user: User): UserView {
 }
 
 function signAccessToken(userId: number, sessionId: string): string {
-  return jwt.sign({ userId, sessionId }, JWT_SECRET, { expiresIn: "15m" });
+  return jwt.sign({ userId, sessionId }, env.JWT_SECRET, {
+    algorithm: "HS256",
+    expiresIn: "15m",
+  });
 }
 
 function refreshTokenExpiry(): Date {
+  const refreshTokenTtlDays = 7;
   const dayInMs = 24 * 60 * 60 * 1000;
-  return new Date(Date.now() + REFRESH_TOKEN_TTL_DAYS * dayInMs);
+  return new Date(Date.now() + refreshTokenTtlDays * dayInMs);
 }
 
 function isUniqueViolation(error: unknown): boolean {

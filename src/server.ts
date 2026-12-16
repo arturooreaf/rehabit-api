@@ -1,8 +1,7 @@
 import app from "./app";
+import { env } from "./common/config/env";
 import { logger } from "./common/logger";
 
-const port = process.env.PORT ? Number(process.env.PORT) : 3000;
-
-app.listen(port, () => {
-  logger.info({ port }, "Server listening");
+app.listen(env.PORT, () => {
+  logger.info({ port: env.PORT }, "Server listening");
 });

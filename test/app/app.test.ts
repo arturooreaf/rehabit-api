@@ -28,6 +28,55 @@ describe("the trace id", () => {
 
     expect(first.headers["x-trace-id"]).not.toBe(second.headers["x-trace-id"]);
   });
+
+  it("comes back on a body the JSON parser rejects", async () => {
+    const response = await api()
+      .post("/auth/login")
+      .set("Content-Type", "application/json")
+      .send("{not json");
+
+    expect(response.status).toBe(400);
+    expect(response.headers["x-trace-id"]).toMatch(UUID);
+  });
+
+  it("comes back on the documentation", async () => {
+    const response = await api().get("/docs/");
+
+    expect(response.headers["x-trace-id"]).toMatch(UUID);
+  });
+});
+
+describe("the security headers", () => {
+  it("do not reveal that the API runs on Express", async () => {
+    const response = await api().get("/");
+
+    expect(response.headers["x-powered-by"]).toBeUndefined();
+  });
+
+  it("forbid sniffing and framing on API responses", async () => {
+    const response = await api().get("/this-route-does-not-exist");
+
+    expect(response.headers["x-content-type-options"]).toBe("nosniff");
+    expect(response.headers["x-frame-options"]).toBe("SAMEORIGIN");
+    expect(response.headers["strict-transport-security"]).toContain("max-age=");
+  });
+
+  it("send a strict Content-Security-Policy on API responses", async () => {
+    const response = await api().get("/");
+
+    const policy = response.headers["content-security-policy"];
+    expect(policy).toContain("default-src 'self'");
+    expect(policy).toContain("script-src 'self'");
+    expect(policy).toContain("upgrade-insecure-requests");
+  });
+
+  it("let Swagger UI load over plain http in development", async () => {
+    const response = await api().get("/docs/");
+
+    const policy = response.headers["content-security-policy"];
+    expect(policy).toContain("script-src 'self'");
+    expect(policy).not.toContain("upgrade-insecure-requests");
+  });
 });
 
 describe("an unknown route", () => {

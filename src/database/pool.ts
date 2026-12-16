@@ -1,9 +1,9 @@
 import { Pool } from "pg";
-import { DATABASE_URL } from "../common/config/env";
+import { env } from "../common/config/env";
 import { logger } from "../common/logger";
 
 export const pool = new Pool({
-  connectionString: DATABASE_URL,
+  connectionString: env.DATABASE_URL,
 });
 
 pool.on("error", (err) => {

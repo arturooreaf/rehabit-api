@@ -4,7 +4,7 @@ jest.mock("../../src/common/middlewares/rateLimit.middleware", () =>
 jest.mock("../../src/modules/auth/infra/repositories/session.repository");
 
 import jwt from "jsonwebtoken";
-import { JWT_SECRET } from "../../src/common/config/env";
+import { env } from "../../src/common/config/env";
 import { hashRefreshSecret } from "../../src/modules/auth/refresh-token";
 import { api } from "../helpers";
 import { aSession, SESSION_ID, sessions } from "./helpers";
@@ -26,7 +26,7 @@ describe("POST /auth/refresh", () => {
     expect(response.status).toBe(200);
     const payload = jwt.verify(
       response.body.token,
-      JWT_SECRET,
+      env.JWT_SECRET,
     ) as jwt.JwtPayload;
     expect(payload).toMatchObject({ userId: 7, sessionId: SESSION_ID });
     const cookie = response.headers["set-cookie"]?.[0] ?? "";
@@ -37,6 +37,20 @@ describe("POST /auth/refresh", () => {
       hashRefreshSecret("the-current-secret"),
       expect.not.stringMatching(hashRefreshSecret("the-current-secret")),
     );
+  });
+
+  it("keeps the cookie expiry at the session's absolute end instead of 7 more days", async () => {
+    const sessionEnd = new Date("2027-01-03T09:30:00.000Z");
+    sessions.findById.mockResolvedValue(aSession({ expiresAt: sessionEnd }));
+    sessions.rotate.mockResolvedValue(aSession({ expiresAt: sessionEnd }));
+
+    const response = await api()
+      .post("/auth/refresh")
+      .set(withRefreshCookie(currentToken));
+
+    const cookie = response.headers["set-cookie"]?.[0] ?? "";
+    expect(cookie).toContain(`Expires=${sessionEnd.toUTCString()}`);
+    expect(cookie).not.toContain("Max-Age");
   });
 
   it("answers 401 without a cookie", async () => {
