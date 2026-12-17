@@ -12,11 +12,11 @@ There was no way to close a session from the server.
 
 Two tokens and a `sessions` table:
 
-| Piece                                            | Lives in                                                         | Lasts                          |
-| ------------------------------------------------ | ---------------------------------------------------------------- | ------------------------------ |
-| Access token (JWT with `userId` and `sessionId`) | `Authorization: Bearer`; the frontend keeps it in `localStorage` | 15 minutes                     |
-| Refresh token `<sessionId>.<secret>`             | `httpOnly` cookie, path `/auth`                                  | 7 days from login              |
-| `sessions` row                                   | PostgreSQL, with only the SHA-256 of the secret                  | until it expires or is revoked |
+| Piece                                            | Lives in                                                      | Lasts                          |
+| ------------------------------------------------ | ------------------------------------------------------------- | ------------------------------ |
+| Access token (JWT with `userId` and `sessionId`) | `Authorization: Bearer`; the frontend keeps it only in memory | 15 minutes                     |
+| Refresh token `<sessionId>.<secret>`             | `httpOnly` cookie, path `/auth`                               | 7 days from login              |
+| `sessions` row                                   | PostgreSQL, with only the SHA-256 of the secret               | until it expires or is revoked |
 
 - `POST /auth/login` opens the session. `POST /auth/refresh` gives a new
   access token and **rotates** the refresh token. `POST /auth/logout` sets

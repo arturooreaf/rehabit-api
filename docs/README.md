@@ -16,9 +16,18 @@ here.
 
 ## Decisions (ADRs)
 
-| Document                                                           | What for                                                                    |
-| ------------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| [`adr/0003-revocable-sessions.md`](adr/0003-revocable-sessions.md) | Why sessions use a short access token, a rotated refresh cookie and a table |
+| Document                                                                             | What for                                                                     |
+| ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| [`adr/0001-layered-modules.md`](adr/0001-layered-modules.md)                         | Why each feature is a module with routes, controller, service and repository |
+| [`adr/0002-plain-sql-with-pg.md`](adr/0002-plain-sql-with-pg.md)                     | Why hand-written SQL with `pg` and migrations instead of an ORM              |
+| [`adr/0003-revocable-sessions.md`](adr/0003-revocable-sessions.md)                   | Why sessions use a short access token, a rotated refresh cookie and a table  |
+| [`adr/0004-refresh-grace-window.md`](adr/0004-refresh-grace-window.md)               | Why the previous refresh token still works for 30 seconds                    |
+| [`adr/0005-validate-env-at-startup.md`](adr/0005-validate-env-at-startup.md)         | Why the environment is validated with zod before the server starts           |
+| [`adr/0006-owner-isolation.md`](adr/0006-owner-isolation.md)                         | Why every query filters by owner and another owner's record answers 404      |
+| [`adr/0007-error-format.md`](adr/0007-error-format.md)                               | Why every error is `{ code, message }` and a 500 hides its details           |
+| [`adr/0008-login-protections.md`](adr/0008-login-protections.md)                     | How login resists password guessing and email enumeration                    |
+| [`adr/0009-http-hardening.md`](adr/0009-http-hardening.md)                           | Security headers, trusted proxy and origin check                             |
+| [`adr/0010-external-services-in-common.md`](adr/0010-external-services-in-common.md) | Why email lives in `src/common/` and not in a module                         |
 
 ---
 
